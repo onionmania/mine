@@ -50,6 +50,13 @@ button:disabled{opacity:.45;cursor:default}
 #panel{background:var(--paper);width:100%;max-width:560px;max-height:100%;overflow:auto;border-radius:20px;padding:18px 18px 20px;box-shadow:0 6px 0 #0005}
 #panel h1,#panel h2{margin:0;font-weight:400;font-size:34px;line-height:1.1}
 #panel h2{font-size:29px}
+/* 처음 화면: 흰 판 없이 땅 위에 제목 그림과 버튼만 */
+#panel.menu{align-self:start;margin-top:calc(var(--ground,240px) - 12px);max-width:372px;max-height:calc(100% - var(--ground,240px) + 12px);padding:0 4px 8px;background:none;box-shadow:none;border-radius:0}
+#panel.menu h1 img{display:block;width:100%;height:auto}
+.menu .big{font-size:25px;min-height:58px}
+.mini{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px;margin-top:14px}
+.mini button{background:#fff3e0;box-shadow:0 3px 0 #2a1206aa;font-size:16px;padding:0 2px;white-space:nowrap}
+@media (orientation:landscape) and (max-height:520px){#panel.menu{max-width:440px}#panel.menu h1 img{height:68px;width:auto;margin:auto}.menu .big{min-height:44px;margin-top:4px;font-size:20px}.menu .alt{margin-top:7px}.mini{margin-top:9px}}
 #panel{word-break:keep-all}
 #panel p{margin:6px 0 12px}
 .big{width:100%;background:var(--gold);box-shadow:0 4px 0 #b97c00;font-size:21px;min-height:52px;margin-top:10px}
@@ -90,7 +97,7 @@ const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
 
 /* ---------- 게임 숫자: 난이도를 바꾸려면 여기만 고치면 됩니다 ---------- */
 // 날이 갈수록 시간은 줄고, 드릴은 빨라지고, 목표(땅속 전체 값어치 중 비율)는 올라간다
-const level=n=>({time:Math.max(45,Math.round(65-1.2*(n-1))),swing:Math.min(2.6,1.4+.07*(n-1)),goal:Math.min(.66,.33+.022*(n-1))});
+const level=n=>({time:Math.max(38,Math.round(48-.8*(n-1))),swing:Math.min(3,1.7+.08*(n-1)),goal:Math.min(.85,.6+.018*(n-1))});
 // r 크기, v 값, w 무게(클수록 천천히 올라옴)
 const KIND={
  gold:{name:'금',r:[11,18,30],v:[50,130,400],w:[1,2.6,6]},
@@ -443,7 +450,7 @@ function tickHud(){const s=Math.max(0,Math.ceil(left));if($('time').textContent!
 function hud(){const n=run?run.stage:1;$('st').textContent=n+'일차';$('area').textContent=areaOf(n).name;$('gt').textContent=won(earned);$('tg').textContent=won(target);$('fill').style.width=clamp(earned/target*100,0,100)+'%';$('goal').className=earned>=target?'ok':'';
  tickHud();$('hud').hidden=mode==='title'||mode==='intro'}
 function hideSheet(){$('sheet').hidden=true;document.activeElement&&document.activeElement.blur()}
-function sheet(h){$('panel').innerHTML=h;$('sheet').hidden=false;$('panel').scrollTop=0;hud()}
+function sheet(h,cls=''){$('panel').className=cls;$('panel').innerHTML=h;$('sheet').hidden=false;$('panel').scrollTop=0;hud()}
 const on=(id,f)=>{const e=$(id);e&&(e.onclick=()=>{audio();f()})};
 function paintDex(){document.querySelectorAll('#panel canvas').forEach(e=>{const g=e.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,e.width,e.width);g.translate(e.width/2,e.width/2);g.scale(e.width/46,e.width/46);paint(g,{k:e.dataset.k,s:1,r:17,seed:41})});}
 /* ---------- 앱 설치 ---------- */
@@ -458,14 +465,18 @@ async function install(){if(window!==top){sheet(`<h2>앱으로 설치</h2><p>지
  sheet(`<h2>앱으로 설치</h2><p>${ios?'Safari의 <b>공유</b> 버튼을 누른 뒤 <b>홈 화면에 추가</b>를 고르세요.':'브라우저의 <b>메뉴(⋮ 또는 ≡)</b>를 누른 뒤 <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 고르세요. 카카오톡 안에서 열었다면 먼저 Chrome이나 삼성 인터넷으로 열어 주세요.'}</p><button class="big" id="home">처음 화면으로</button>`);on('home',titleSheet)}
 if('serviceWorker' in navigator&&window===top)navigator.serviceWorker.register('sw.js').catch(()=>{});
 function titleSheet(){mode='title';relayout();drill={s:'swing',t:drill.t,a:drill.a,l:REST,load:null,spin:0,fast:false};if(save.pending)return recordSheet();const r=save.run;
- sheet(`<h1>두더지 광산</h1><p>흔들리는 드릴을 알맞은 순간에 눌러 쏘세요. 큰 보물은 비싸지만 천천히 올라오고, 다이너마이트는 클수록 더 넓게 터져 주변 보물까지 날려요. 날이 갈수록 드릴이 빨라지고 목표가 높아져요.</p>
- <button class="big" id="go">새로 시작</button>${r&&r.stage>1?`<button class="alt" id="cont">${r.stage}일차부터 이어하기 (지갑 ${won(r.wallet)})</button>`:''}
- ${canInstall()?'<button class="alt" id="app">📲 앱으로 설치하기</button>':''}
- <div class="two"><button id="rank">순위 100위 보기</button><button id="prac">연습 모드</button></div>
- <ul class="dex">${DEX.filter(k=>!shut.includes(k)).map(k=>`<li class="${save.dex[k]?'':'no'}"><canvas width="88" height="88" data-k="${k}"></canvas>${save.dex[k]?KIND[k].name+'<br>'+save.dex[k]+'개':'?'}</li>`).join('')}</ul>`);
- paintDex();
+ const more=r&&r.stage>1;
+ sheet(`<h1><img src="img/title.png" width="952" height="399" alt="두더지 광산"></h1>
+ ${more?`<button class="big" id="cont">${r.stage}일차 이어하기</button><button class="alt" id="go">새로 시작</button>`:'<button class="big" id="go">게임 시작</button>'}
+ <div class="mini"><button id="rank">순위</button><button id="dex">내 보물</button><button id="prac">연습</button>${canInstall()?'<button id="app">앱 설치</button>':''}</div>`,'menu');
+ clearBehind();
  if(canInstall())on('app',install);
- on('rank',()=>rankSheet());on('prac',practiceSheet);on('go',()=>{run=newRun();enter()});on('cont',()=>{run={...newRun(),...r};enter()})}
+ on('rank',()=>rankSheet());on('dex',dexSheet);on('prac',practiceSheet);on('go',()=>{run=newRun();enter()});on('cont',()=>{run={...newRun(),...r};enter()})}
+// 메뉴 뒤에 반쯤 가려지는 보물은 치운다
+function clearBehind(){const g=$('game').getBoundingClientRect(),R=[...document.querySelectorAll('#panel h1,#panel button')].map(e=>e.getBoundingClientRect());
+ items=items.filter(q=>{const x=g.left+q.x*S,y=g.top+q.y*S,m=(q.r+7)*S;return y+m<g.bottom&&!R.some(b=>x>b.left-m&&x<b.right+m&&y>b.top-m&&y<b.bottom+m)})}
+// 지금까지 모은 보물
+function dexSheet(){sheet(`<h2>내 보물</h2><ul class="dex">${DEX.filter(k=>!shut.includes(k)).map(k=>`<li class="${save.dex[k]?'':'no'}"><canvas width="88" height="88" data-k="${k}"></canvas>${save.dex[k]?KIND[k].name+'<br>'+save.dex[k]+'개':'?'}</li>`).join('')}</ul><button class="big" id="home">처음 화면으로</button>`);paintDex();on('home',titleSheet)}
 const SHOP=[
  {id:'motor',n:()=>`힘센 모터 ${run.motor+1}단계`,d:'감아올리는 힘이 계속 20% 세져요',p:()=>1500+run.motor*1200,own:()=>run.motor>=6,buy:()=>run.motor++},
  {id:'laser',n:()=>'조준 레이저',d:'다음 날 날아갈 길이 보여요',p:()=>900,own:()=>run.laser,buy:()=>run.laser=true},
@@ -513,7 +524,7 @@ function resize(){const b=$('game').getBoundingClientRect();if(!b.width||!b.heig
  S=Math.min(b.width/380,b.height/BASE.h);W=b.width/S;H=b.height/S;D=Math.min(2,devicePixelRatio||1);cv.width=Math.round(b.width*D);cv.height=Math.round(b.height*D);
  const tall=b.height>b.width;FIELD.hw=tall?clamp(W/2-6,BASE.hw,300):BASE.hw;FIELD.h=tall?clamp(H,BASE.h,1000):BASE.h;
  spread(ohw,oh,ow/2);for(const q of[...parts,...pops])q.x+=(W-ow)/2;
- paintBg()}
+ $('game').style.setProperty('--ground',(GY+14)*S+'px');paintBg();if(mode==='title'&&$('panel').className==='menu')clearBehind()}
 new ResizeObserver(resize).observe($('game'));
 
 titleSheet();loadArt();
