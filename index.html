@@ -385,7 +385,7 @@ function ell(x,y,a,b,col,rot=0){c.fillStyle=col;c.beginPath();c.ellipse(x,y,a,b,
 // 권양기: 그림(876×752) 안에서 도르래 중심은 (447,451). 게임에서는 0.228배로, 도르래를 드릴의 축에 맞춘다
 const RF=.228,RX=447,RY=451;
 function rigPart(x,y,w,h,R=IMG.rig){const k=R.width/876,o=O();c.drawImage(R,x*k,y*k,w*k,h*k,o.x+(x-RX)*RF,o.y+(y-RY)*RF,w*RF,h*RF)}
-const heavy=()=>drill.s==='up'&&drill.load&&drill.load.w>=4;
+const heavy=()=>drill.s==='up'&&!!drill.load; // 무엇이든 끌어올리는 동안은 힘쓰는 자세
 function rig(){const o=O();if(IMG.rig){c.imageSmoothingQuality='high';rigPart(0,0,876,752,IMG[heavy()?'rig-pull':cheer>0?'rig-cheer':sad>0?'rig-sad':'rig']||IMG.rig);return}
  c.strokeStyle='#8a552b';c.lineWidth=9;c.lineCap='round';c.beginPath();c.moveTo(o.x-95,GY);c.lineTo(o.x-55,o.y-60);c.lineTo(o.x+55,o.y-60);c.lineTo(o.x+95,GY);c.moveTo(o.x-70,o.y-12);c.lineTo(o.x+70,o.y-12);c.stroke()}
 // 도르래를 쇠사슬 위에 한 번 더 그려서 사슬이 도르래에서 나오게 한다
