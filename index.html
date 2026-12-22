@@ -3,12 +3,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>두더지 드릴 광산</title>
 <meta name="claude:search" content="땅의 단면을 보며 시계추처럼 흔들리는 드릴을 알맞은 순간에 쏘아 금, 은, 동, 보석을 캐내는 한 손가락 타이밍 게임. 두더지 광부가 땅 위에서 드릴을 감아올리고, 다이너마이트와 돌을 피해 제한 시간 안에 목표 금액을 채운다. 단계 사이 상점, 지역마다 다른 전용 보물과 장애물이 나오는 여러 지역, 보물 도감이 있다. 금 캐기, 골드 마이너 방식의 아케이드 웹게임.">
-<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:GGTitle;src:url('fonts/gyeonggi-title.woff') format('woff');font-weight:100 900;font-display:swap}
 :root{color-scheme:light;--ink:#38210f;--soil:#5c3722;--gold:#ffc52e;--red:#d63a26;--paper:#fff}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:#452818;color:var(--ink);font:17px/1.45 Jua,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+body{margin:0;background:#452818;color:var(--ink);font:17px/1.45 GGTitle,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;border-radius:12px;touch-action:manipulation}
 button:focus-visible{outline:3px solid #1d6fd1;outline-offset:2px}
 button:disabled{opacity:.45;cursor:default}
@@ -134,12 +134,16 @@ const sfx={catch:()=>tone(330,.09,'square',.05),stone:()=>tone(120,.16,'square',
  tick:()=>tone(900,.05,'square',.04),win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,'triangle',.12,i*.12)),lose:()=>[392,330,262].forEach((f,i)=>tone(f,.28,'triangle',.11,i*.2)),buy:()=>tone(700,.12,'triangle',.1,0,1100)};
 
 /* ---------- 상태 ---------- */
-let W=380,H=720,S=1,D=1;const GY=228,PY=GY-72;
+let W=380,H=720,S=1,D=1;let GY=228,PY=GY-72;
 let mode='title',run=null,items=[],parts=[],pops=[],earned=0,target=1,left=60,total=0,combo=0,shake=0,goalSaid=false;
 let drill={s:'swing',t:0,a:0,l:REST,load:null,spin:0,fast:false},crank=0,cheer=0,sad=0,clock=0,lastTick=99,bg=null,dig=null,dg=null;
-const O=()=>({x:W/2,y:PY+14}),half=()=>Math.min(W/2-16,330),zone=n=>OPEN[Math.floor((n-1)/3)%OPEN.length],areaOf=n=>AREAS[zone(n)];
+const O=()=>({x:W/2,y:PY+14}),half=()=>field?field.hw:Math.min(W/2-16,330),zone=n=>OPEN[Math.floor((n-1)/3)%OPEN.length],areaOf=n=>AREAS[zone(n)];
 
 function newRun(){return{stage:1,wallet:0,earnedAll:0,motor:0,bombs:1,diff:save.diff,laser:false,clock:false,polish:false}}
+
+// 단계를 시작할 때의 화면에 맞춰 정한 광산 크기. 도중에 창이 바뀌면 배치는 두고 통째로 줄여서 보여 준다
+let field=null;
+function relayout(){field=null;resize();generate(3)}
 
 /* ---------- 단계 만들기 ---------- */
 function plan(n){const p=[],add=(k,s,m)=>{for(let i=0;i<m;i++)p.push([k,s])};
@@ -158,15 +162,18 @@ function generate(n){
  for(const[k,s]of plan(n)){const K=KIND[k],r=K.r[s];
   // 비싼 것일수록 깊은 곳에
   const deep=k==='diamond'?.6:k==='gold'&&s===2?.45:k==='fossil'?.4:k==='beetle'?.3:{mask:.45,tusk:.35,ice:.25,egg:.5,ruby:.5,star:.5,lava:.15}[k]||(s===2?.25:0);
+  // 클수록 두더지에게서 먼 곳에 (열에 한두 개는 예외)
+  const need=r>=21?(Math.random()<.85?.68:0):r>=16?(Math.random()<.75?.5:0):0,reach=Math.hypot(hw,y1-o.y);
   for(let i=0;i<260;i++){const x=W/2+rnd(-hw+r,hw-r),y=rnd(y0+r+(y1-y0)*deep,y1-r);
    if(Math.abs(x-o.x)>(y-o.y)*2.5)continue;
+   if(i<200&&Math.hypot(x-o.x,y-o.y)<reach*need)continue;
    if(items.some(q=>Math.hypot(q.x-x,q.y-y)<q.r+r+(i<160?9:3)))continue;
    items.push({k,s,x,y,r,v:K.v[s],w:K.w[s],seed:ri(1,9999),dir:Math.random()<.5?-1:1,ph:rnd(0,6)});break}}
  // 목표를 정할 때 지역 전용 보물은 덤으로 보고 일부만 센다
  total=items.reduce((a,q)=>a+q.v*(LOCAL.flat().includes(q.k)?.35:1),0);
 }
 function startStage(){
- const d=DIFF[run.diff];generate(run.stage);
+ const d=DIFF[run.diff];field=null;resize();generate(run.stage);field={hw:half(),h:H};
  target=Math.round(total*Math.min(d.max,d.start+d.step*(run.stage-1))/10)*10;
  left=d.time+(run.clock?10:0);earned=0;combo=0;goalSaid=false;lastTick=99;parts=[];pops=[];shake=0;
  if(run.polish)items.forEach(q=>{if(q.k==='stone')q.v*=8});
@@ -269,7 +276,7 @@ function paint(g,q){const r=q.r,im=IMG[q.k+(KIND[q.k].r.length>1?q.s:'')+(q.hit?
   g.lineWidth=2.4;g.beginPath();for(let i=0;i<=70;i++){const a=i/70*TAU*2.4,z=r*(1-i/74);g.lineTo(Math.cos(a)*z,Math.sin(a)*z)}g.stroke();
   g.lineWidth=1.5;for(let i=0;i<16;i++){const a=i/16*TAU,z=r*(1-(i/16)*.42);g.beginPath();g.moveTo(Math.cos(a)*z,Math.sin(a)*z);g.lineTo(Math.cos(a+.12)*z*.68,Math.sin(a+.12)*z*.68);g.stroke()}}
  else if(q.k==='bag'){g.fillStyle='#b5552f';g.strokeStyle='#4d1d0d';g.lineWidth=2;g.beginPath();g.moveTo(-5,-r*.55);g.bezierCurveTo(-r*1.5,r*.1,-r*1.1,r,0,r);g.bezierCurveTo(r*1.1,r,r*1.5,r*.1,5,-r*.55);g.lineTo(9,-r);g.lineTo(3,-r*.85);g.lineTo(-3,-r);g.lineTo(-9,-r*.9);g.closePath();g.fill();g.stroke();
-  g.strokeStyle='#ffc52e';g.lineWidth=3;g.beginPath();g.moveTo(-6,-r*.5);g.lineTo(6,-r*.5);g.stroke();g.fillStyle='#ffe9a8';g.font='17px Jua,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('?',0,r*.3)}
+  g.strokeStyle='#ffc52e';g.lineWidth=3;g.beginPath();g.moveTo(-6,-r*.5);g.lineTo(6,-r*.5);g.stroke();g.fillStyle='#ffe9a8';g.font='17px GGTitle,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('?',0,r*.3)}
  else if(q.k==='beetle'){g.strokeStyle='#10282a';g.lineWidth=2;for(const s of[-1,0,1])for(const d of[-1,1]){g.beginPath();g.moveTo(s*6,2);g.lineTo(s*8+d*2,r*.95);g.stroke()}
   g.fillStyle='#1f7f78';g.beginPath();g.ellipse(-1,1,r*.95,r*.68,0,0,TAU);g.fill();g.stroke();g.fillStyle='#10282a';g.beginPath();g.arc(r*.85,2,r*.36,0,TAU);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(r*.95,0,2,0,TAU);g.fill();g.save();g.translate(-2,-r*.55);gem(g,r*.62);g.restore()}
  else if(LOCAL.flat().includes(q.k))paintLocal(g,q,r);
@@ -370,7 +377,7 @@ function draw(){
  bench();drawDrill();rig();
  for(const p of parts){c.globalAlpha=clamp(p.l*2.5,0,1);ell(p.x,p.y,p.r,p.r,p.c)}c.globalAlpha=1;
  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
- for(const p of pops){c.globalAlpha=clamp(p.l*2.5,0,1);c.font=`${p.z}px Jua,sans-serif`;const w=c.measureText(p.t).width/2+8,x=clamp(p.x,w,W-w);c.strokeStyle='#2a1509';c.lineWidth=6;c.strokeText(p.t,x,p.y);c.fillStyle=p.c;c.fillText(p.t,x,p.y)}c.globalAlpha=1}
+ for(const p of pops){c.globalAlpha=clamp(p.l*2.5,0,1);c.font=`${p.z}px GGTitle,sans-serif`;const w=c.measureText(p.t).width/2+8,x=clamp(p.x,w,W-w);c.strokeStyle='#2a1509';c.lineWidth=6;c.strokeText(p.t,x,p.y);c.fillStyle=p.c;c.fillText(p.t,x,p.y)}c.globalAlpha=1}
 
 /* ---------- 화면 글자 ---------- */
 const ON='<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zM15 8a5 5 0 0 1 0 8zM15 3a9.5 9.5 0 0 1 0 18v-2.5a7 7 0 0 0 0-13z"/></svg>',OFF='<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zM15 9.5 16.5 8l2.5 2.5L21.500 8 23 9.500 20.500 12 23 14.500 21.500 16 19 13.500 16.500 16 15 14.500 17.500 12z"/></svg>';
@@ -381,7 +388,7 @@ function hideSheet(){$('sheet').hidden=true;document.activeElement&&document.act
 function sheet(h){$('panel').innerHTML=h;$('sheet').hidden=false;$('panel').scrollTop=0;hud()}
 const on=(id,f)=>{const e=$(id);e&&(e.onclick=()=>{audio();f()})};
 function paintDex(){document.querySelectorAll('#panel canvas').forEach(e=>{const g=e.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,e.width,e.width);g.translate(e.width/2,e.width/2);g.scale(e.width/46,e.width/46);paint(g,{k:e.dataset.k,s:1,r:17,seed:41})});}
-function titleSheet(){mode='title';drill={s:'swing',t:drill.t,a:drill.a,l:REST,load:null,spin:0,fast:false};const r=save.run,seg=Object.entries(DIFF).map(([k,d])=>`<button id="d-${k}" aria-pressed="${save.diff===k}">${d.name}<small>${k==='easy'?'천천히 흔들리고 75초':'빠르게 흔들리고 60초'}</small></button>`).join('');
+function titleSheet(){mode='title';relayout();drill={s:'swing',t:drill.t,a:drill.a,l:REST,load:null,spin:0,fast:false};const r=save.run,seg=Object.entries(DIFF).map(([k,d])=>`<button id="d-${k}" aria-pressed="${save.diff===k}">${d.name}<small>${k==='easy'?'천천히 흔들리고 75초':'빠르게 흔들리고 60초'}</small></button>`).join('');
  sheet(`<h1>두더지 드릴 광산</h1><p>흔들리는 드릴을 알맞은 순간에 눌러 쏘세요. 큰 보물은 비싸지만 천천히 올라오고, 다이너마이트는 클수록 더 넓게 터져 주변 보물까지 날려요.</p><div class="seg">${seg}</div>
  <button class="big" id="go">새로 시작</button>${r&&r.stage>1?`<button class="alt" id="cont">${r.stage}단계부터 이어하기 (${DIFF[r.diff].name}, ${won(r.wallet)})</button>`:''}
  <ul class="dex">${DEX.filter(k=>!shut.includes(k)).map(k=>`<li class="${save.dex[k]?'':'no'}"><canvas width="88" height="88" data-k="${k}"></canvas>${save.dex[k]?KIND[k].name+'<br>'+save.dex[k]+'개':'?'}</li>`).join('')}</ul>${save.stage?`<p style="margin:10px 0 0">최고 기록: ${save.stage}단계 통과, ${won(save.best)}</p>`:''}`);
@@ -410,14 +417,17 @@ on('bomb',useBomb);on('pause',pauseGame);on('next',()=>{if(mode==='play'&&earned
 on('snd',()=>{save.mute=!save.mute;if(save.mute)drillHum(false);store();hud()});
 addEventListener('keydown',e=>{if(e.repeat)return;if(mode==='play'){if(e.code==='Space'||e.code==='ArrowDown'){if(e.target.tagName==='BUTTON')e.target.blur();e.preventDefault();audio();fire()}else if(e.code==='KeyB'||e.code==='ArrowUp'){e.preventDefault();useBomb()}else if(e.code==='KeyP'||e.code==='Escape')pauseGame()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()});
-function resize(){const b=$('game').getBoundingClientRect();if(!b.width||!b.height)return;const oh=half(),ow=W,oH=H;
- S=Math.min(b.width/380,b.height/700);W=b.width/S;H=b.height/S;D=Math.min(2,devicePixelRatio||1);cv.width=Math.round(b.width*D);cv.height=Math.round(b.height*D);
- const kx=half()/oh,ky=(H-GY)/(oH-GY);for(const q of items){q.x=W/2+(q.x-ow/2)*kx;q.y=GY+(q.y-GY)*ky}
+function resize(){const b=$('game').getBoundingClientRect();if(!b.width||!b.height)return;const ow=W;
+ const full=Math.min(b.width/380,b.height/700),oy=GY;S=full;
+ // 줄여서 보여 줄 때도 땅 높이는 화면에서 그 자리에 둔다. 그래야 두더지가 점수판에 가리지 않는다
+ if(field)S=Math.max(.05,Math.min(full,b.width/(field.hw*2+32),(b.height-228*full)/(field.h-228)));
+ GY=228*full/S;PY=GY-72;W=b.width/S;H=b.height/S;D=Math.min(2,devicePixelRatio||1);cv.width=Math.round(b.width*D);cv.height=Math.round(b.height*D);
+ for(const q of[...items,...parts,...pops]){q.x+=(W-ow)/2;q.y+=GY-oy}
  $('side').style.top=PY*S-26+'px';$('side').style.right=Math.max(10,b.width/2-330)+'px';paintBg()}
-new ResizeObserver(resize).observe($('game'));
+new ResizeObserver(()=>mode==='title'?relayout():resize()).observe($('game'));
 
-resize();generate(3);titleSheet();loadArt();
-document.fonts&&document.fonts.load('17px Jua','?').then(()=>items.forEach(q=>q.img=null)).catch(()=>{});
+titleSheet();loadArt();
+document.fonts&&document.fonts.load('17px GGTitle','가').then(()=>items.forEach(q=>q.img=null)).catch(()=>{});
 let last=performance.now();
 function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;step(dt/2);step(dt/2);draw();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
