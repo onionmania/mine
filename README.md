@@ -6,4 +6,4 @@
 - 폭탄 버튼이나 B: 잘못 잡은 것 터뜨리기
 - P: 잠시 멈춤
 
-`index.html`을 열면 바로 실행됩니다. 그림은 `img` 폴더에 있고, 날짜별 난이도는 `index.html`의 `level`, 광물 값은 `KIND`에 있습니다. 순위표는 그 기기의 브라우저에만 저장됩니다.
+`index.html`을 열면 바로 실행됩니다. 그림은 `img` 폴더에 있고, 날짜별 난이도는 `index.html`의 `level`, 광물 값은 `KIND`에 있습니다. 순위 100위는 Firebase Firestore의 `scores_mole`에 저장됩니다(`firestore.rules` 참고). 처음 화면의 연습 모드는 순위에 올라가지 않습니다.

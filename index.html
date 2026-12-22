@@ -65,7 +65,11 @@ button:disabled{opacity:.45;cursor:default}
 #panel h3{margin:14px 0 6px;font-weight:400;font-size:21px}
 .sum{font-size:19px}
 #nm{display:block;width:100%;font:inherit;font-size:20px;color:inherit;border:2px solid #d8c6b5;border-radius:12px;padding:10px 12px;margin-top:4px;user-select:text;-webkit-user-select:text}
-.rank{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.two,.days{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.two button,.days button{background:#eee3d8;padding:6px;line-height:1.25}.days small{display:block;font-size:14px}
+#msg{margin:6px 0 0!important;min-height:1.4em;font-size:15px}
+.rank{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px;align-content:start;max-height:52vh;overflow:auto}
+.rank li.msg{display:block}
 .rank li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;background:#f4ece4;border-radius:11px;padding:6px 12px;line-height:1.25}
 .rank li.me{background:#ffe7a3}.rank i{font-style:normal;font-size:20px}.rank b{font-weight:400;text-align:right}.rank small{display:block;font-size:13px;opacity:.75}
 .new{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
@@ -119,7 +123,7 @@ const AREAS=[
  {name:'달 기지',sky:['#090c28','#3d3d80'],hill:['#6a6890','#504e76'],top:'#c9c6da',soil:['#7d7996','#625e7d','#4a4763','#33314a'],stars:1}];
 
 /* ---------- 저장 ---------- */
-let save={best:0,stage:0,dex:{},mute:false,run:null,ranks:[],name:'',pending:null};
+let save={best:0,stage:0,dex:{},mute:false,run:null,name:'',pending:null};
 try{Object.assign(save,JSON.parse(localStorage.getItem('drill-mole')||'{}'))}catch(e){}
 const store=()=>{try{localStorage.setItem('drill-mole',JSON.stringify(save))}catch(e){}};
 
@@ -133,12 +137,32 @@ const sfx={catch:()=>tone(330,.09,'square',.05),stone:()=>tone(120,.16,'square',
  cash:b=>[660,880,1100,1320].slice(0,b?4:2).forEach((f,i)=>tone(f,.13,'triangle',.11,i*.07)),boom:(s=1)=>{noise(.45+s*.25,.4+s*.13,900-s*200);tone(100-s*15,.35+s*.2,'sine',.25,0,28)},
  tick:()=>tone(900,.05,'square',.04),win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,'triangle',.12,i*.12)),lose:()=>[392,330,262].forEach((f,i)=>tone(f,.28,'triangle',.11,i*.2)),buy:()=>tone(700,.12,'triangle',.1,0,1100)};
 
+/* ---------- 순위 게시판 (Firebase Firestore, 붕어빵 타이쿤과 같은 프로젝트) ---------- */
+const LB={pid:'tycoon-85007',key:'AIzaSyBI1lOBfZCWs6k231fnFH7CqGNGbpei7fM',col:'scores_mole'};
+const lbUrl=p=>`https://firestore.googleapis.com/v1/projects/${LB.pid}/databases/(default)/documents${p}?key=${LB.key}`;
+const LBBADW=['시발','씨발','씹','병신','븅신','좆','존나','졸라게','지랄','새끼','개새','느금','니미','니애미','애미','애비','엿먹','창녀','걸레','섹스','야동','포르노','자위','한남','김치녀','맘충','일베','뒤져','뒈져','죽어','죽여','자살','살인','강간','나치','히틀러','마약','ㅅㅂ','ㅆㅂ','ㅂㅅ','ㅄ','ㅈㄹ','ㄷㅊ','ㅈㄴ','ㅅㅍ','fuck','shit','bitch','dick','pussy','cunt','nigger','nigga','porn','sex','rape','nazi','hitler','asshole','whore','slut','fxxk'];
+const lbNorm2=v=>String(v||'').toLowerCase().replace(/[^가-힣ㄱ-ㅎa-z]/g,'').replace(/(.)\1+/g,'$1');
+const lbNorm=v=>{const m={'0':'o','1':'i','3':'e','4':'a','5':'s','7':'t','@':'a','$':'s','!':'i'};return String(v||'').toLowerCase().replace(/[0134578@$!]/g,c=>m[c]).replace(/[^가-힣ㄱ-ㅎa-z]/g,'').replace(/(.)\1+/g,'$1')};
+const lbBad=n=>{const a=lbNorm(n),b=lbNorm2(n);return LBBADW.some(w=>{const x=lbNorm2(w);return a.includes(lbNorm(w))||b.includes(x)})};
+const cleanName=v=>(v||'').replace(/[<>&"'`\\\/]+/g,'').replace(/\s+/g,' ').trim().slice(0,8);
+const lbSend=(url,body)=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)});
+// score 하나로 줄을 세운다: 통과한 날이 먼저, 같으면 캔 금액
+async function lbPost(name,r){
+ const int=v=>({integerValue:String(Math.round(v))});
+ const res=await lbSend(lbUrl('/'+LB.col),{fields:{name:{stringValue:name},day:int(r.day),money:int(r.money),score:int(r.day*1e7+Math.min(r.money,9999999)),at:int(Date.now())}});
+ if(!res.ok)throw new Error(res.status);return(await res.json()).name}
+async function lbTop(){
+ const res=await lbSend(lbUrl(':runQuery'),{structuredQuery:{from:[{collectionId:LB.col}],orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}],limit:100}});
+ if(!res.ok)throw new Error(res.status);
+ return(await res.json()).filter(x=>x.document).map(x=>{const f=x.document.fields||{},n=k=>+(f[k]&&f[k].integerValue||0);return{id:x.document.name,name:f.name&&f.name.stringValue||'?',day:n('day'),money:n('money'),at:n('at')}})}
+
 /* ---------- 상태 ---------- */
 let W=380,H=720,S=1,D=1;let GY=228,PY=GY-72;
 let mode='title',run=null,items=[],parts=[],pops=[],earned=0,target=1,left=60,total=0,combo=0,shake=0,goalSaid=false;
 let drill={s:'swing',t:0,a:0,l:REST,load:null,spin:0,fast:false},crank=0,cheer=0,sad=0,clock=0,lastTick=99,bg=null,dig=null,dg=null;
 const O=()=>({x:W/2,y:PY+14}),half=()=>field?field.hw:Math.min(W/2-16,330),zone=n=>OPEN[Math.floor((n-1)/3)%OPEN.length],areaOf=n=>AREAS[zone(n)];
 
+function keep(){if(!run.test)save.run={...run};store()}
 function newRun(){return{stage:1,wallet:0,earnedAll:0,motor:0,bombs:1,laser:false,clock:false,polish:false}}
 
 // 단계를 시작할 때의 화면에 맞춰 정한 광산 크기. 도중에 창이 바뀌면 배치는 두고 통째로 줄여서 보여 준다
@@ -178,16 +202,16 @@ function startStage(){
  left=d.time+(run.clock?10:0);earned=0;combo=0;goalSaid=false;lastTick=99;parts=[];pops=[];shake=0;
  if(run.polish)items.forEach(q=>{if(q.k==='stone')q.v*=8});
  drill={s:'swing',t:0,a:0,l:REST,load:null,spin:0,fast:false};
- save.run={...run};store();paintBg();mode='play';hideSheet();hud();
+ keep();paintBg();mode='play';hideSheet();hud();
  pop(W/2,GY+60,`목표 ${won(target)}`,'#fff',30,2);
 }
 function endStage(){
  drillHum(false);
- if(earned>=target){const bonus=Math.max(0,Math.ceil(left))*2;run.wallet+=bonus;run.earnedAll+=earned+bonus;
-  const done=run.stage;run.stage++;run.laser=run.clock=run.polish=false;save.run={...run};store();sfx.win();mode='shop';shopSheet(done,bonus);
+ if(earned>=target||run.test){const bonus=Math.max(0,Math.ceil(left))*2;run.wallet+=bonus;run.earnedAll+=earned+bonus;
+  const done=run.stage;run.stage++;run.laser=run.clock=run.polish=false;keep();sfx.win();mode='shop';shopSheet(done,bonus);
  }else{sfx.lose();mode='over';
   // 목표를 못 채우면 도전이 끝나고, 그때까지의 성적을 순위표에 올릴 수 있다
-  const day=run.stage-1,money=run.earnedAll+earned,short=target-earned;save.run=null;save.pending=money>0?{day,money,short,date:today()}:null;store();
+  const day=run.stage-1,money=run.earnedAll+earned,short=target-earned;save.run=null;save.pending=money>0?{day,money,short}:null;store();
   save.pending?recordSheet():overSheet(short)}
 }
 
@@ -393,10 +417,10 @@ function paintDex(){document.querySelectorAll('#panel canvas').forEach(e=>{const
 function titleSheet(){mode='title';relayout();drill={s:'swing',t:drill.t,a:drill.a,l:REST,load:null,spin:0,fast:false};if(save.pending)return recordSheet();const r=save.run;
  sheet(`<h1>두더지 드릴 광산</h1><p>흔들리는 드릴을 알맞은 순간에 눌러 쏘세요. 큰 보물은 비싸지만 천천히 올라오고, 다이너마이트는 클수록 더 넓게 터져 주변 보물까지 날려요. 날이 갈수록 드릴이 빨라지고 목표가 높아져요.</p>
  <button class="big" id="go">새로 시작</button>${r&&r.stage>1?`<button class="alt" id="cont">${r.stage}일차부터 이어하기 (지갑 ${won(r.wallet)})</button>`:''}
- ${save.ranks.length?'<h3>순위표</h3>'+rankList(5):''}
+ <div class="two"><button id="rank">순위 100위 보기</button><button id="prac">연습 모드</button></div>
  <ul class="dex">${DEX.filter(k=>!shut.includes(k)).map(k=>`<li class="${save.dex[k]?'':'no'}"><canvas width="88" height="88" data-k="${k}"></canvas>${save.dex[k]?KIND[k].name+'<br>'+save.dex[k]+'개':'?'}</li>`).join('')}</ul>`);
  paintDex();
- on('go',()=>{run=newRun();enter()});on('cont',()=>{run={...newRun(),...r};enter()})}
+ on('rank',()=>rankSheet());on('prac',practiceSheet);on('go',()=>{run=newRun();enter()});on('cont',()=>{run={...newRun(),...r};enter()})}
 const SHOP=[
  {id:'motor',n:()=>`힘센 모터 ${run.motor+1}단계`,d:'감아올리는 힘이 계속 20% 세져요',p:()=>220+run.motor*230,own:()=>run.motor>=6,buy:()=>run.motor++},
  {id:'bombs',n:()=>`폭탄 (지금 ${run.bombs}개)`,d:'잘못 잡은 것을 터뜨리고 바로 올라와요',p:()=>90,own:()=>run.bombs>=9,buy:()=>run.bombs++},
@@ -404,21 +428,30 @@ const SHOP=[
  {id:'clock',n:()=>'모래시계',d:'다음 날 시간이 10초 늘어요',p:()=>180,own:()=>run.clock,buy:()=>run.clock=true},
  {id:'polish',n:()=>'돌 광택제',d:'다음 날 돌 값이 8배가 돼요',p:()=>110,own:()=>run.polish,buy:()=>run.polish=true}];
 function shopSheet(done,bonus){
- sheet(`<h2>${done}일차 통과!</h2><p class="sum">${won(earned)} 캐고 남은 시간 보너스 ${won(bonus)}. 지갑에 ${won(run.wallet)}</p><div class="shop">${SHOP.map(s=>{const o=s.own();return`<button id="b-${s.id}" class="${o?'own':''}" ${o||run.wallet<s.p()?'disabled':''}><span>${s.n()}</span><small>${s.d}</small><b>${o?'준비됨':won(s.p())}</b></button>`}).join('')}</div><button class="big" id="go">${run.stage}일차 시작 (${areaOf(run.stage).name})</button>`);
- SHOP.forEach(s=>on('b-'+s.id,()=>{if(s.own()||run.wallet<s.p())return;run.wallet-=s.p();s.buy();sfx.buy();save.run={...run};store();const y=$('panel').scrollTop;shopSheet(done,bonus);$('panel').scrollTop=y}));on('go',enter)}
-const today=()=>{const d=new Date();return`${d.getMonth()+1}월 ${d.getDate()}일`};
+ sheet(`<h2>${run.test?`연습 ${done}일차 끝`:`${done}일차 통과!`}</h2><p class="sum">${won(earned)} 캐고 남은 시간 보너스 ${won(bonus)}. 지갑에 ${won(run.wallet)}</p><div class="shop">${SHOP.map(s=>{const o=s.own();return`<button id="b-${s.id}" class="${o?'own':''}" ${o||run.wallet<s.p()?'disabled':''}><span>${s.n()}</span><small>${s.d}</small><b>${o?'준비됨':won(s.p())}</b></button>`}).join('')}</div><button class="big" id="go">${run.stage}일차 시작 (${areaOf(run.stage).name})</button>`);
+ SHOP.forEach(s=>on('b-'+s.id,()=>{if(s.own()||run.wallet<s.p())return;run.wallet-=s.p();s.buy();sfx.buy();keep();const y=$('panel').scrollTop;shopSheet(done,bonus);$('panel').scrollTop=y}));on('go',enter)}
 const esc=t=>String(t).replace(/[&<>"']/g,m=>`&#${m.charCodeAt(0)};`);
-const rankList=(n,mark)=>save.ranks.length?`<ol class="rank">${save.ranks.slice(0,n).map((q,i)=>`<li class="${q===mark?'me':''}"><i>${i+1}</i><span>${esc(q.name)}<small>${q.date}</small></span><b>${q.day}일 통과<small>${won(q.money)}</small></b></li>`).join('')}</ol>`:'';
+const dayText=t=>{if(!t)return'';const d=new Date(t);return`${d.getMonth()+1}월 ${d.getDate()}일`};
 function recordSheet(){const r=save.pending;
- sheet(`<h2>${r.day+1}일차에서 멈췄어요</h2><p class="sum">${r.day}일 통과, 모두 ${won(r.money)}. 오늘 목표까지 ${won(r.short)} 모자랐어요.</p><label for="nm">이름</label><input id="nm" maxlength="8" autocomplete="off" placeholder="8글자까지" value="${esc(save.name)}"><button class="big" id="reg">기록 등록</button><button class="alt" id="home">등록하지 않고 처음 화면으로</button>`);
- const add=()=>{const name=$('nm').value.trim();if(!name){$('nm').focus();return}
-  const me={name,day:r.day,money:r.money,date:r.date};save.name=name;save.pending=null;
-  save.ranks=[...save.ranks,me].sort((a,b)=>b.day-a.day||b.money-a.money).slice(0,10);store();sfx.buy();rankSheet(me)};
+ sheet(`<h2>${r.day+1}일차에서 멈췄어요</h2><p class="sum">${r.day}일 통과, 모두 ${won(r.money)}. 마지막 날 목표까지 ${won(r.short)} 모자랐어요.</p><label for="nm">별명 (모두에게 보여요)</label><input id="nm" maxlength="8" autocomplete="off" placeholder="8글자까지" value="${esc(save.name)}"><p id="msg" role="status"></p><button class="big" id="reg">순위에 올리기</button><button class="alt" id="home">올리지 않고 처음 화면으로</button>`);
+ let busy=false;
+ const add=async()=>{const name=cleanName($('nm').value);if(busy)return;
+  if(!name||lbBad(name)){$('msg').textContent=name?'다른 별명을 써 주세요':'별명을 적어 주세요';return}
+  busy=true;$('reg').disabled=true;$('msg').textContent='올리는 중…';
+  try{const id=await lbPost(name,r);save.name=name;save.pending=null;store();sfx.buy();rankSheet(id)}
+  catch(e){busy=false;if($('reg')){$('reg').disabled=false;$('msg').textContent='지금은 올릴 수 없어요. 잠시 뒤 다시 눌러 주세요.'}}};
  on('reg',add);$('nm').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)add()};
  on('home',()=>{save.pending=null;store();titleSheet()})}
-function rankSheet(me){const i=save.ranks.indexOf(me);
- sheet(`<h2>${i<0?'아쉽게 10위 밖이에요':`${i+1}위에 올랐어요!`}</h2>${rankList(10,me)}<button class="big" id="go">새로 시작</button><button class="alt" id="home">처음 화면으로</button>`);
- on('go',()=>{run=newRun();enter()});on('home',titleSheet)}
+async function rankSheet(mine){
+ sheet(`<h2>순위 100위</h2><ol class="rank" id="rk"><li class="msg">불러오는 중…</li></ol><button class="big" id="go">새로 시작</button><button class="alt" id="home">처음 화면으로</button>`);
+ on('go',()=>{run=newRun();enter()});on('home',titleSheet);
+ const box=$('rk');let a;
+ try{a=await lbTop()}catch(e){box.innerHTML='<li class="msg">순위를 불러올 수 없어요</li>';return}
+ box.innerHTML=a.length?a.map((q,i)=>`<li class="${q.id===mine?'me':''}"><i>${i+1}</i><span>${esc(lbBad(q.name)?'익명':q.name)}<small>${dayText(q.at)}</small></span><b>${q.day}일 통과<small>${won(q.money)}</small></b></li>`).join(''):'<li class="msg">아직 기록이 없어요. 첫 번째가 되어 보세요!</li>';
+ const me=box.querySelector('.me');if(me)box.scrollTop=me.offsetTop-box.offsetTop-60}
+function practiceSheet(){
+ sheet(`<h2>연습 모드</h2><p>목표를 못 채워도 계속할 수 있어요. 순위에는 올라가지 않아요. 해 보고 싶은 날을 고르세요.</p><div class="days">${[1,4,7,10,20].map(n=>`<button id="p${n}">${n}일차<small>${areaOf(n).name}</small></button>`).join('')}</div><button class="alt" id="home">처음 화면으로</button>`);
+ for(const n of[1,4,7,10,20])on('p'+n,()=>{run={...newRun(),stage:n,wallet:2000,test:true};enter()});on('home',titleSheet)}
 function overSheet(short){sheet(`<h2>아쉬워요, ${won(short)} 모자랐어요</h2><p>큰 돌은 피하고, 비싼 것부터 노려 보세요.</p><button class="big" id="go">새로 시작</button><button class="alt" id="home">처음 화면으로</button>`);
  on('go',()=>{run=newRun();enter()});on('home',titleSheet)}
 function enter(){if(run.stage%3!==1)return startStage();const z=zone(run.stage),fresh=mode!=='shop';mode='intro';if(fresh)items=[];
