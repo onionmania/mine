@@ -6,7 +6,7 @@
 <style>
 @font-face{font-family:GGTitle;src:url('fonts/gyeonggi-title.woff') format('woff');font-weight:100 900;font-display:swap}
 :root{color-scheme:light;--ink:#38210f;--soil:#5c3722;--gold:#ffc52e;--red:#d63a26;--paper:#fff}
-*{box-sizing:border-box;min-width:0}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none}
 html,body{height:100%}
 body{margin:0;background:#452818;color:var(--ink);font:17px/1.45 GGTitle,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
 button{font:inherit;color:inherit;border:0;cursor:pointer;min-height:44px;border-radius:12px;touch-action:manipulation}
@@ -159,8 +159,8 @@ async function lbTop(){
  return(await res.json()).filter(x=>x.document).map(x=>{const f=x.document.fields||{},n=k=>+(f[k]&&f[k].integerValue||0);return{id:x.document.name,name:f.name&&f.name.stringValue||'?',day:n('day'),money:n('money'),at:n('at')}})}
 
 /* ---------- 상태 ---------- */
-// 광산은 어느 기기에서나 휴대폰 크기 하나. 순위를 함께 보므로 조건이 같아야 한다. 넓은 화면의 남는 곳은 배경만 보인다
-const FIELD={hw:174,h:740};
+// 광산의 기본 크기와 구성은 어느 기기에서나 같다. 세로 화면에서는 어두운 여백이 없도록 간격만 화면에 맞춰 늘인다
+const BASE={hw:174,h:740},FIELD={...BASE};
 let W=380,H=720,S=1,D=1;const GY=228,PY=GY-72;
 let mode='title',run=null,items=[],parts=[],pops=[],earned=0,target=1,left=60,total=0,combo=0,shake=0,goalSaid=false;
 let drill={s:'swing',t:0,a:0,l:REST,load:null,spin:0,fast:false},crank=0,cheer=0,sad=0,clock=0,lastTick=99,bg=null,dig=null,dg=null;
@@ -170,6 +170,8 @@ function keep(){if(!run.test)save.run={...run};store()}
 function newRun(){return{stage:1,wallet:0,earnedAll:0,motor:0,bombs:1,laser:false,clock:false,polish:false}}
 
 function relayout(){resize();generate(3)}
+// 광산 크기가 (hw,h)에서 지금 크기로 바뀔 때 보물의 간격을 맞춘다. cx는 예전 화면의 가운데
+function spread(hw,h,cx){for(const q of items){q.x=W/2+(q.x-cx)*FIELD.hw/hw;q.y=GY+(q.y-GY)*(FIELD.h-GY)/(h-GY)}}
 
 /* ---------- 단계 만들기 ---------- */
 function plan(n){const p=[],add=(k,s,m)=>{for(let i=0;i<m;i++)p.push([k,s])};
@@ -184,7 +186,7 @@ function plan(n){const p=[],add=(k,s,m)=>{for(let i=0;i<m;i++)p.push([k,s])};
  for(let i=0,m=n>=2?Math.min(4,1+Math.floor(n/3)):0;i<m;i++)add('tnt',n>=6&&i===0?2:n>=4&&i<2?1:ri(0,n>=3?1:0),1);add('beetle',0,n>=4?Math.min(2,Math.floor(n/4)):0);add('diamond',0,n>=3?ri(1,Math.min(3,Math.floor(n/3))):0);
  add('bag',0,ri(1,2));add('copper',1,z?1:2);add('gold',0,ri(2,4));add('silver',0,ri(2,3));add('copper',0,ri(2,3));add('stone',0,2);return p}
 function generate(n){
- items=[];const o=O(),hw=half(),y0=GY+34,y1=FIELD.h-18;
+ items=[];const o=O(),hw=BASE.hw,y0=GY+34,y1=BASE.h-18;
  for(const[k,s]of plan(n)){const K=KIND[k],r=K.r[s];
   // 비싼 것일수록 깊은 곳에
   const deep=k==='diamond'?.6:k==='gold'&&s===2?.45:k==='fossil'?.4:k==='beetle'?.3:{mask:.45,tusk:.35,ice:.25,egg:.5,ruby:.5,star:.5,lava:.15}[k]||(s===2?.25:0);
@@ -195,6 +197,9 @@ function generate(n){
    if(i<200&&Math.hypot(x-o.x,y-o.y)<reach*need)continue;
    if(items.some(q=>Math.hypot(q.x-x,q.y-y)<q.r+r+(i<160?9:3)))continue;
    items.push({k,s,x,y,r,v:K.v[s],w:K.w[s],seed:ri(1,9999),dir:Math.random()<.5?-1:1,ph:rnd(0,6)});break}}
+ spread(BASE.hw,BASE.h,W/2);
+ // 드릴 각도가 닿지 않는 구석은 안쪽으로
+ for(const q of items){const m=(q.y-o.y)*3;q.x=clamp(q.x,o.x-m,o.x+m)}
  // 목표를 정할 때 지역 전용 보물은 덤으로 보고 일부만 센다
  total=items.reduce((a,q)=>a+q.v*(LOCAL.flat().includes(q.k)?.35:1),0);
 }
@@ -471,9 +476,10 @@ on('bomb',useBomb);on('pause',pauseGame);on('next',()=>{if(mode==='play'&&earned
 on('snd',()=>{save.mute=!save.mute;if(save.mute)drillHum(false);store();hud()});
 addEventListener('keydown',e=>{if(e.repeat)return;if(mode==='play'){if(e.code==='Space'||e.code==='ArrowDown'){if(e.target.tagName==='BUTTON')e.target.blur();e.preventDefault();audio();fire()}else if(e.code==='KeyB'||e.code==='ArrowUp'){e.preventDefault();useBomb()}else if(e.code==='KeyP'||e.code==='Escape')pauseGame()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()});
-function resize(){const b=$('game').getBoundingClientRect();if(!b.width||!b.height)return;const ow=W;
- S=Math.min(b.width/380,b.height/FIELD.h);W=b.width/S;H=b.height/S;D=Math.min(2,devicePixelRatio||1);cv.width=Math.round(b.width*D);cv.height=Math.round(b.height*D);
- for(const q of[...items,...parts,...pops])q.x+=(W-ow)/2;
+function resize(){const b=$('game').getBoundingClientRect();if(!b.width||!b.height)return;const ow=W,ohw=FIELD.hw,oh=FIELD.h;
+ S=Math.min(b.width/380,b.height/BASE.h);W=b.width/S;H=b.height/S;D=Math.min(2,devicePixelRatio||1);cv.width=Math.round(b.width*D);cv.height=Math.round(b.height*D);
+ const tall=b.height>b.width;FIELD.hw=tall?clamp(W/2-6,BASE.hw,300):BASE.hw;FIELD.h=tall?clamp(H,BASE.h,1000):BASE.h;
+ spread(ohw,oh,ow/2);for(const q of[...parts,...pops])q.x+=(W-ow)/2;
  $('side').style.top=PY*S-26+'px';$('side').style.right=Math.max(10,b.width/2-190*S-88)+'px';paintBg()}
 new ResizeObserver(resize).observe($('game'));
 
@@ -482,6 +488,6 @@ document.fonts&&document.fonts.load('17px GGTitle','가').then(()=>items.forEach
 let last=performance.now();
 function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;step(dt/2);step(dt/2);draw();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
-window.drillGame={enter,setRun(r){run={...newRun(),...r};enter()},get s(){return{mode,run,items,drill,left,earned,target,total,W,H}},step,fire,useBomb,tip,O,endStage,set(r){run={...newRun(),...r};startStage()},draw};
+window.drillGame={enter,setRun(r){run={...newRun(),...r};enter()},get s(){return{mode,run,items,drill,left,earned,target,total,W,H,S,hw:FIELD.hw,h:FIELD.h}},step,fire,useBomb,tip,O,endStage,set(r){run={...newRun(),...r};startStage()},draw};
 }
 </script></body></html>
