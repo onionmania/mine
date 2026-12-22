@@ -2,7 +2,7 @@
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>두더지 드릴 광산</title>
-<meta name="claude:search" content="땅의 단면을 보며 시계추처럼 흔들리는 드릴을 알맞은 순간에 쏘아 금, 은, 동, 보석을 캐내는 한 손가락 타이밍 게임. 두더지 광부가 땅 위에서 드릴을 감아올리고, 다이너마이트와 돌을 피해 제한 시간 안에 목표 금액을 채운다. 단계 사이 상점, 지역마다 다른 전용 보물과 장애물이 나오는 다섯 지역, 보물 도감이 있다. 금 캐기, 골드 마이너 방식의 아케이드 웹게임.">
+<meta name="claude:search" content="땅의 단면을 보며 시계추처럼 흔들리는 드릴을 알맞은 순간에 쏘아 금, 은, 동, 보석을 캐내는 한 손가락 타이밍 게임. 두더지 광부가 땅 위에서 드릴을 감아올리고, 다이너마이트와 돌을 피해 제한 시간 안에 목표 금액을 채운다. 단계 사이 상점, 지역마다 다른 전용 보물과 장애물이 나오는 여러 지역, 보물 도감이 있다. 금 캐기, 골드 마이너 방식의 아케이드 웹게임.">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <style>
 :root{color-scheme:light;--ink:#38210f;--soil:#5c3722;--gold:#ffc52e;--red:#d63a26;--paper:#fff}
@@ -137,7 +137,7 @@ const sfx={catch:()=>tone(330,.09,'square',.05),stone:()=>tone(120,.16,'square',
 let W=380,H=720,S=1,D=1;const GY=228,PY=GY-72;
 let mode='title',run=null,items=[],parts=[],pops=[],earned=0,target=1,left=60,total=0,combo=0,shake=0,goalSaid=false;
 let drill={s:'swing',t:0,a:0,l:REST,load:null,spin:0,fast:false},crank=0,cheer=0,sad=0,clock=0,lastTick=99,bg=null,dig=null,dg=null;
-const O=()=>({x:W/2,y:PY+14}),half=()=>Math.min(W/2-16,330),zone=n=>Math.floor((n-1)/3)%AREAS.length,areaOf=n=>AREAS[zone(n)];
+const O=()=>({x:W/2,y:PY+14}),half=()=>Math.min(W/2-16,330),zone=n=>OPEN[Math.floor((n-1)/3)%OPEN.length],areaOf=n=>AREAS[zone(n)];
 
 function newRun(){return{stage:1,wallet:0,earnedAll:0,motor:0,bombs:1,diff:save.diff,laser:false,clock:false,polish:false}}
 
@@ -240,7 +240,11 @@ function step(dt){
 
 /* ---------- 그림 파일: 없거나 아직 안 불러왔으면 코드 그림으로 대신한다 ---------- */
 const IMG={};
-const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','drill','claw','mole-turn','mole-pull','mole-cheer','mole-sad','tnt0','tnt1','tnt2','bench','wheel','sky1.jpg','sky2.jpg','soil1.jpg','soil2.jpg'];
+const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','drill','claw','mole-turn','mole-pull','mole-cheer','mole-sad','tnt0','tnt1','tnt2','bench','wheel','sky1.jpg','sky2.jpg','sky3.jpg','soil1.jpg','soil2.jpg','soil3.jpg',
+ 'potato','worm','mask','scorpion','tusk','ice','ice2','ruby','egg','lava','star','alien'];
+// 하늘과 땅속 그림이 둘 다 위 목록에 있는 지역만 열린다. 예) sky4.jpg 와 soil4.jpg 를 넣으면 화산 지대가 열린다
+const OPEN=AREAS.map((_,i)=>i).filter(i=>FILES.includes(`sky${i+1}.jpg`)&&FILES.includes(`soil${i+1}.jpg`));
+const shut=LOCAL.filter((_,i)=>!OPEN.includes(i)).flat();
 function loadArt(){let left=FILES.length;const fin=()=>{if(--left)return;items.forEach(q=>q.img=null);if(drill.load)drill.load.img=null;paintDex();paintBg(true)};
  for(const f of FILES){const i=new Image();i.onload=()=>{IMG[f.split('.')[0]]=i;fin()};i.onerror=fin;i.src='img/'+f+(f.includes('.')?'':'.png')}}
 /* ---------- 그림: 보물 ---------- */
@@ -380,7 +384,7 @@ function paintDex(){document.querySelectorAll('#panel canvas').forEach(e=>{const
 function titleSheet(){mode='title';drill={s:'swing',t:drill.t,a:drill.a,l:REST,load:null,spin:0,fast:false};const r=save.run,seg=Object.entries(DIFF).map(([k,d])=>`<button id="d-${k}" aria-pressed="${save.diff===k}">${d.name}<small>${k==='easy'?'천천히 흔들리고 75초':'빠르게 흔들리고 60초'}</small></button>`).join('');
  sheet(`<h1>두더지 드릴 광산</h1><p>흔들리는 드릴을 알맞은 순간에 눌러 쏘세요. 큰 보물은 비싸지만 천천히 올라오고, 다이너마이트는 클수록 더 넓게 터져 주변 보물까지 날려요.</p><div class="seg">${seg}</div>
  <button class="big" id="go">새로 시작</button>${r&&r.stage>1?`<button class="alt" id="cont">${r.stage}단계부터 이어하기 (${DIFF[r.diff].name}, ${won(r.wallet)})</button>`:''}
- <ul class="dex">${DEX.map(k=>`<li class="${save.dex[k]?'':'no'}"><canvas width="88" height="88" data-k="${k}"></canvas>${save.dex[k]?KIND[k].name+'<br>'+save.dex[k]+'개':'?'}</li>`).join('')}</ul>${save.stage?`<p style="margin:10px 0 0">최고 기록: ${save.stage}단계 통과, ${won(save.best)}</p>`:''}`);
+ <ul class="dex">${DEX.filter(k=>!shut.includes(k)).map(k=>`<li class="${save.dex[k]?'':'no'}"><canvas width="88" height="88" data-k="${k}"></canvas>${save.dex[k]?KIND[k].name+'<br>'+save.dex[k]+'개':'?'}</li>`).join('')}</ul>${save.stage?`<p style="margin:10px 0 0">최고 기록: ${save.stage}단계 통과, ${won(save.best)}</p>`:''}`);
  paintDex();
  for(const k in DIFF)on('d-'+k,()=>{save.diff=k;store();titleSheet()});
  on('go',()=>{run=newRun();enter()});on('cont',()=>{run={...newRun(),...r};enter()})}
