@@ -301,7 +301,7 @@ function step(dt){
 
 /* ---------- 그림 파일: 없거나 아직 안 불러왔으면 코드 그림으로 대신한다 ---------- */
 const IMG={};
-const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','drill','claw','mole-turn','mole-pull','mole-cheer','mole-sad','tnt0','tnt1','tnt2','bench','wheel','sky1.jpg','sky2.jpg','sky3.jpg','sky4.jpg','soil1.jpg','soil2.jpg','soil3.jpg','soil4.jpg',
+const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','drill','claw','mole-turn','mole-pull','mole-cheer','mole-sad','tnt0','tnt1','tnt2','bench','wheel','sky1.jpg','sky2.jpg','sky3.jpg','sky4.jpg','sky5.jpg','soil1.jpg','soil2.jpg','soil3.jpg','soil4.jpg','soil5.jpg',
  'potato','worm','mask','scorpion','tusk','ice','ice2','ruby','egg','lava','star','alien'];
 // 하늘과 땅속 그림이 둘 다 위 목록에 있는 지역만 열린다. 예) sky4.jpg 와 soil4.jpg 를 넣으면 화산 지대가 열린다
 const OPEN=AREAS.map((_,i)=>i).filter(i=>FILES.includes(`sky${i+1}.jpg`)&&FILES.includes(`soil${i+1}.jpg`));
