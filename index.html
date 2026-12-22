@@ -382,15 +382,15 @@ function paintBg(keep){
 
 /* ---------- 그림: 두더지와 드릴 ---------- */
 function ell(x,y,a,b,col,rot=0){c.fillStyle=col;c.beginPath();c.ellipse(x,y,a,b,rot,0,TAU);c.fill()}
-// 권양기: 그림(1037×845) 안에서 도르래 중심은 (517,524). 게임에서는 0.206배로, 도르래를 드릴의 축에 맞춘다
-const RF=.206,RX=517,RY=524;
-function rigPart(x,y,w,h){const R=IMG.rig,k=R.width/1037,o=O();c.drawImage(R,x*k,y*k,w*k,h*k,o.x+(x-RX)*RF,o.y+(y-RY)*RF,w*RF,h*RF)}
-function rig(){const o=O();if(IMG.rig){c.imageSmoothingQuality='high';rigPart(0,0,1037,845);return}
+// 권양기: 그림(876×752) 안에서 도르래 중심은 (447,451). 게임에서는 0.228배로, 도르래를 드릴의 축에 맞춘다
+const RF=.228,RX=447,RY=451;
+function rigPart(x,y,w,h){const R=IMG.rig,k=R.width/876,o=O();c.drawImage(R,x*k,y*k,w*k,h*k,o.x+(x-RX)*RF,o.y+(y-RY)*RF,w*RF,h*RF)}
+function rig(){const o=O();if(IMG.rig){c.imageSmoothingQuality='high';rigPart(0,0,876,752);return}
  c.strokeStyle='#8a552b';c.lineWidth=9;c.lineCap='round';c.beginPath();c.moveTo(o.x-95,GY);c.lineTo(o.x-55,o.y-60);c.lineTo(o.x+55,o.y-60);c.lineTo(o.x+95,GY);c.moveTo(o.x-70,o.y-12);c.lineTo(o.x+70,o.y-12);c.stroke()}
 // 도르래를 쇠사슬 위에 한 번 더 그려서 사슬이 도르래에서 나오게 한다
-function pulley(){const o=O();if(IMG.rig){c.save();c.beginPath();c.ellipse(o.x,o.y,57*RF,62*RF,0,0,TAU);c.clip();rigPart(455,455,124,140);c.restore()}else ell(o.x,o.y,7,7,'#2b3238')}
+function pulley(){const o=O();if(IMG.rig){c.save();c.beginPath();c.ellipse(o.x,o.y,61*RF,65*RF,0,0,TAU);c.clip();rigPart(383,383,130,136);c.restore()}else ell(o.x,o.y,7,7,'#2b3238')}
 // 두더지의 기분: 무거우면 땀, 좋으면 반짝임
-function mood(){const o=O(),x=o.x+(790-RX)*RF,y=o.y+(170-RY)*RF;
+function mood(){const o=O(),x=o.x+(690-RX)*RF,y=o.y+(70-RY)*RF;
  if(drill.s==='up'&&drill.load&&drill.load.w>=4)for(const i of[0,1])ell(x+(i?15:-15),y+8+((clock*34+i*9)%18),2.2,3.4,'#9fe2ff');
  else if(cheer>0)for(const i of[0,1,2]){const a=clock*5+i*2.1,z=3+Math.sin(a*2)*1.5,px=x+Math.cos(a*.6+i*2)*24,py=y-4+Math.sin(i*2.6)*9;c.fillStyle='#fff3a0';c.beginPath();for(let j=0;j<8;j++){const t=j*TAU/8,r=j%2?z*.35:z*1.6;c.lineTo(px+Math.cos(t)*r,py+Math.sin(t)*r)}c.fill()}
  else if(sad>0){c.fillStyle='#fff';c.font='16px sans-serif';c.textAlign='center';c.fillText('…',x,y-6)}}
