@@ -140,7 +140,7 @@ function tone(f,d,type='square',v=.06,at=0,to){if(save.mute||!ac)return;const t=
 function noise(d,v,fq){if(save.mute||!ac)return;const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length)**2;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=fq;g.gain.value=v;s.connect(f).connect(g).connect(ac.destination);s.start()}
 // 녹음한 효과음. 못 불러오면(파일로 바로 열었을 때 등) 합성음으로 대신한다
 const SND={},raw={},loops={};
-for(const n of['launch','chain1','chain2','winch','gold','gem','copper','stone','coin'])raw[n]=fetch(`snd/${n}.mp3`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+for(const n of['launch','chain1','chain2','winch','gold','gem','copper','stone','coin','jackpot'])raw[n]=fetch(`snd/${n}.mp3`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
 let decoding=false;
 function loadSounds(){if(decoding||!ac)return;decoding=true;
  for(const n in raw)raw[n].then(b=>b&&ac.decodeAudioData(b,buf=>{
@@ -160,7 +160,7 @@ function drillSound(){const kind=mode==='play'&&!save.mute?(drill.s==='down'?'do
   loops.list=(kind==='down'?[play('chain1',.3,1,true),play('chain2',.3,1,true)]:kind==='up'?[play('winch',.45,rate,true)]:[]).filter(Boolean)}
  else if(kind==='up')for(const p of loops.list)p.s.playbackRate.value=rate}
 const sfx={catch:()=>tone(330,.09,'square',.05),stone:()=>tone(120,.16,'square',.07),empty:()=>tone(200,.18,'triangle',.08,0,110),
- cash:b=>{if(!b&&play('coin',.6))return;[660,880,1100,1320].slice(0,b?4:2).forEach((f,i)=>tone(f,.13,'triangle',.11,i*.07))},boom:(s=1)=>{noise(.45+s*.25,.4+s*.13,900-s*200);tone(100-s*15,.35+s*.2,'sine',.25,0,28)},
+ cash:b=>{if(play(b?'jackpot':'coin',b?.7:.6))return;[660,880,1100,1320].slice(0,b?4:2).forEach((f,i)=>tone(f,.13,'triangle',.11,i*.07))},boom:(s=1)=>{noise(.45+s*.25,.4+s*.13,900-s*200);tone(100-s*15,.35+s*.2,'sine',.25,0,28)},
  tick:()=>tone(900,.05,'square',.04),win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,'triangle',.12,i*.12)),lose:()=>[392,330,262].forEach((f,i)=>tone(f,.28,'triangle',.11,i*.2)),buy:()=>tone(700,.12,'triangle',.1,0,1100)};
 
 /* ---------- 순위 게시판 (Firebase Firestore, 붕어빵 타이쿤과 같은 프로젝트) ---------- */
@@ -432,11 +432,12 @@ const on=(id,f)=>{const e=$(id);e&&(e.onclick=()=>{audio();f()})};
 function paintDex(){document.querySelectorAll('#panel canvas').forEach(e=>{const g=e.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,e.width,e.width);g.translate(e.width/2,e.width/2);g.scale(e.width/46,e.width/46);paint(g,{k:e.dataset.k,s:1,r:17,seed:41})});}
 /* ---------- 앱 설치 ---------- */
 let prompter=null;
-// 다른 페이지 안에 끼워져 있거나 이미 앱으로 열었으면 설치 버튼을 숨긴다
-const canInstall=()=>window===top&&!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone;
+// 이미 앱으로 열었으면 설치 버튼을 숨긴다. 다른 페이지 안에 끼워진 화면에서는 설치 주소를 안내한다
+const canInstall=()=>!matchMedia('(display-mode: standalone)').matches&&!navigator.standalone;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();prompter=e});
 addEventListener('appinstalled',()=>{prompter=null;$('app')?.remove()});
-async function install(){if(prompter){const p=prompter;prompter=null;p.prompt();return}
+async function install(){if(window!==top){sheet(`<h2>앱으로 설치</h2><p>지금 화면에서는 설치할 수 없어요. 휴대폰 Chrome이나 삼성 인터넷에서 아래 주소를 열고 <b>앱으로 설치하기</b>를 눌러 주세요.</p><p><a href="https://onionmania.github.io/mine/" target="_blank" rel="noopener" style="color:inherit;font-weight:bold;user-select:all">onionmania.github.io/mine</a></p><button class="big" id="home">처음 화면으로</button>`);on('home',titleSheet);return}
+ if(prompter){const p=prompter;prompter=null;p.prompt();return}
  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
  sheet(`<h2>앱으로 설치</h2><p>${ios?'Safari의 <b>공유</b> 버튼을 누른 뒤 <b>홈 화면에 추가</b>를 고르세요.':'브라우저의 <b>메뉴(⋮ 또는 ≡)</b>를 누른 뒤 <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 고르세요. 카카오톡 안에서 열었다면 먼저 Chrome이나 삼성 인터넷으로 열어 주세요.'}</p><button class="big" id="home">처음 화면으로</button>`);on('home',titleSheet)}
 if('serviceWorker' in navigator&&window===top)navigator.serviceWorker.register('sw.js').catch(()=>{});
