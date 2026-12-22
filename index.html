@@ -96,8 +96,8 @@ const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const won=n=>Math.round(n).toLocaleString('ko-KR')+'원';
 
 /* ---------- 게임 숫자: 난이도를 바꾸려면 여기만 고치면 됩니다 ---------- */
-// 날이 갈수록 시간은 줄고, 드릴은 빨라지고, 목표(땅속 전체 값어치 중 비율)는 올라간다
-const level=n=>({time:Math.max(38,Math.round(48-.8*(n-1))),swing:Math.min(3,1.7+.08*(n-1)),goal:Math.min(.85,.6+.018*(n-1))});
+// 시간은 늘 60초. 날이 갈수록 드릴은 빨라지고, 목표(땅속 전체 값어치 중 비율)는 올라간다
+const level=n=>({time:60,swing:Math.min(3,1.7+.08*(n-1)),goal:Math.min(.85,.4+.03*(n-1))});
 // r 크기, v 값, w 무게(클수록 천천히 올라옴)
 const KIND={
  gold:{name:'금',r:[11,18,30],v:[50,130,400],w:[1,2.6,6]},
