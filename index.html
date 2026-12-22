@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>두더지 드릴 광산</title>
+<title>두더지 광산</title>
 <meta name="claude:search" content="땅의 단면을 보며 시계추처럼 흔들리는 드릴을 알맞은 순간에 쏘아 금, 은, 동, 보석을 캐내는 한 손가락 타이밍 게임. 두더지 광부가 땅 위에서 드릴을 감아올리고, 다이너마이트와 돌을 피해 제한 시간 안에 목표 금액을 채운다. 단계 사이 상점, 지역마다 다른 전용 보물과 장애물이 나오는 여러 지역, 보물 도감이 있다. 금 캐기, 골드 마이너 방식의 아케이드 웹게임.">
 <style>
 @font-face{font-family:GGTitle;src:url('fonts/gyeonggi-title.woff') format('woff');font-weight:100 900;font-display:swap}
@@ -426,7 +426,7 @@ function sheet(h){$('panel').innerHTML=h;$('sheet').hidden=false;$('panel').scro
 const on=(id,f)=>{const e=$(id);e&&(e.onclick=()=>{audio();f()})};
 function paintDex(){document.querySelectorAll('#panel canvas').forEach(e=>{const g=e.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,e.width,e.width);g.translate(e.width/2,e.width/2);g.scale(e.width/46,e.width/46);paint(g,{k:e.dataset.k,s:1,r:17,seed:41})});}
 function titleSheet(){mode='title';relayout();drill={s:'swing',t:drill.t,a:drill.a,l:REST,load:null,spin:0,fast:false};if(save.pending)return recordSheet();const r=save.run;
- sheet(`<h1>두더지 드릴 광산</h1><p>흔들리는 드릴을 알맞은 순간에 눌러 쏘세요. 큰 보물은 비싸지만 천천히 올라오고, 다이너마이트는 클수록 더 넓게 터져 주변 보물까지 날려요. 날이 갈수록 드릴이 빨라지고 목표가 높아져요.</p>
+ sheet(`<h1>두더지 광산</h1><p>흔들리는 드릴을 알맞은 순간에 눌러 쏘세요. 큰 보물은 비싸지만 천천히 올라오고, 다이너마이트는 클수록 더 넓게 터져 주변 보물까지 날려요. 날이 갈수록 드릴이 빨라지고 목표가 높아져요.</p>
  <button class="big" id="go">새로 시작</button>${r&&r.stage>1?`<button class="alt" id="cont">${r.stage}일차부터 이어하기 (지갑 ${won(r.wallet)})</button>`:''}
  <div class="two"><button id="rank">순위 100위 보기</button><button id="prac">연습 모드</button></div>
  <ul class="dex">${DEX.filter(k=>!shut.includes(k)).map(k=>`<li class="${save.dex[k]?'':'no'}"><canvas width="88" height="88" data-k="${k}"></canvas>${save.dex[k]?KIND[k].name+'<br>'+save.dex[k]+'개':'?'}</li>`).join('')}</ul>`);

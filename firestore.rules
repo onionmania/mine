@@ -1,4 +1,4 @@
-    // 두더지 드릴 광산: 아래 블록만 기존 규칙의 match /databases/{database}/documents { } 안에 덧붙인다
+    // 두더지 광산: 아래 블록만 기존 규칙의 match /databases/{database}/documents { } 안에 덧붙인다
     match /scores_mole/{id} {
       allow read: if true;
       allow create: if request.resource.data.keys().hasOnly(['name','day','money','score','at'])
