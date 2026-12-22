@@ -140,7 +140,7 @@ function tone(f,d,type='square',v=.06,at=0,to){if(save.mute||!ac)return;const t=
 function noise(d,v,fq){if(save.mute||!ac)return;const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length)**2;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=fq;g.gain.value=v;s.connect(f).connect(g).connect(ac.destination);s.start()}
 // 녹음한 효과음. 못 불러오면(파일로 바로 열었을 때 등) 합성음으로 대신한다
 const SND={},raw={},loops={};
-for(const n of['launch','chain1','chain2','winch','gold','gem'])raw[n]=fetch(`snd/${n}.mp3`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+for(const n of['launch','chain1','chain2','winch','gold','gem','copper','stone'])raw[n]=fetch(`snd/${n}.mp3`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
 let decoding=false;
 function loadSounds(){if(decoding||!ac)return;decoding=true;
  for(const n in raw)raw[n].then(b=>b&&ac.decodeAudioData(b,buf=>{
@@ -150,8 +150,8 @@ function loadSounds(){if(decoding||!ac)return;decoding=true;
 function play(n,vol,rate=1,loop=false){const x=SND[n];if(!x||!ac||save.mute)return null;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=x.buf;s.playbackRate.value=rate;g.gain.value=vol;
  if(loop){s.loop=true;s.loopStart=x.from;s.loopEnd=x.to}s.connect(g).connect(ac.destination);s.start(0,x.from);return{s,g}}
 // 무언가를 잡는 순간. 연속으로 잡을수록 음이 올라간다
-function grab(q){if(q.k==='stone')return sfx.stone();
- const n=q.k==='gold'?'gold':['silver','diamond','ruby'].includes(q.k)?'gem':'';
+function grab(q){if(q.k==='stone'){if(!play('stone',.8,rnd(.95,1.05)))sfx.stone();return}
+ const n=q.k==='gold'?'gold':q.k==='copper'?'copper':['silver','diamond','ruby'].includes(q.k)?'gem':'';
  if(!(n&&play(n,.8,2**(Math.min(combo,5)/12)*rnd(.97,1.03))))sfx.catch()}
 // 드릴이 내려갈 때는 사슬 두 가지를 겹치고, 올라올 때는 감개 소리. 무거울수록 느리고 낮게
 function drillSound(){const kind=mode==='play'&&!save.mute?(drill.s==='down'?'down':drill.s==='up'?'up':''):'';
