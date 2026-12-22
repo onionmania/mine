@@ -301,7 +301,7 @@ function step(dt){
 
 /* ---------- 그림 파일: 없거나 아직 안 불러왔으면 코드 그림으로 대신한다 ---------- */
 const IMG={};
-const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','head-drill','head-claw','rig','rig-pull','tnt0','tnt1','tnt2','sky1.jpg','sky2.jpg','sky3.jpg','sky4.jpg','sky5.jpg','soil1.jpg','soil2.jpg','soil3.jpg','soil4.jpg','soil5.jpg',
+const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','head-drill','head-claw','rig','rig-pull','rig-cheer','rig-sad','chain','tnt0','tnt1','tnt2','sky1.jpg','sky2.jpg','sky3.jpg','sky4.jpg','sky5.jpg','soil1.jpg','soil2.jpg','soil3.jpg','soil4.jpg','soil5.jpg',
  'potato','worm','mask','scorpion','tusk','ice','ice2','ruby','egg','lava','star','alien'];
 // 하늘과 땅속 그림이 둘 다 위 목록에 있는 지역만 열린다. 예) sky4.jpg 와 soil4.jpg 를 넣으면 화산 지대가 열린다
 const OPEN=AREAS.map((_,i)=>i).filter(i=>FILES.includes(`sky${i+1}.jpg`)&&FILES.includes(`soil${i+1}.jpg`));
@@ -386,7 +386,7 @@ function ell(x,y,a,b,col,rot=0){c.fillStyle=col;c.beginPath();c.ellipse(x,y,a,b,
 const RF=.228,RX=447,RY=451;
 function rigPart(x,y,w,h,R=IMG.rig){const k=R.width/876,o=O();c.drawImage(R,x*k,y*k,w*k,h*k,o.x+(x-RX)*RF,o.y+(y-RY)*RF,w*RF,h*RF)}
 const heavy=()=>drill.s==='up'&&drill.load&&drill.load.w>=4;
-function rig(){const o=O();if(IMG.rig){c.imageSmoothingQuality='high';rigPart(0,0,876,752,heavy()&&IMG['rig-pull']||IMG.rig);return}
+function rig(){const o=O();if(IMG.rig){c.imageSmoothingQuality='high';rigPart(0,0,876,752,IMG[heavy()?'rig-pull':cheer>0?'rig-cheer':sad>0?'rig-sad':'rig']||IMG.rig);return}
  c.strokeStyle='#8a552b';c.lineWidth=9;c.lineCap='round';c.beginPath();c.moveTo(o.x-95,GY);c.lineTo(o.x-55,o.y-60);c.lineTo(o.x+55,o.y-60);c.lineTo(o.x+95,GY);c.moveTo(o.x-70,o.y-12);c.lineTo(o.x+70,o.y-12);c.stroke()}
 // 도르래를 쇠사슬 위에 한 번 더 그려서 사슬이 도르래에서 나오게 한다
 function pulley(){const o=O();if(IMG.rig){c.save();c.beginPath();c.ellipse(o.x,o.y,61*RF,65*RF,0,0,TAU);c.clip();rigPart(383,383,130,136);c.restore()}else ell(o.x,o.y,7,7,'#2b3238')}
@@ -394,11 +394,10 @@ function pulley(){const o=O();if(IMG.rig){c.save();c.beginPath();c.ellipse(o.x,o
 function mood(){const o=O(),x=o.x+(690-RX)*RF,y=o.y+(70-RY)*RF;
  if(heavy()){if(!IMG['rig-pull'])for(const i of[0,1])ell(x+(i?15:-15),y+8+((clock*34+i*9)%18),2.2,3.4,'#9fe2ff')}
  else if(cheer>0)for(const i of[0,1,2]){const a=clock*5+i*2.1,z=3+Math.sin(a*2)*1.5,px=x+Math.cos(a*.6+i*2)*24,py=y-4+Math.sin(i*2.6)*9;c.fillStyle='#fff3a0';c.beginPath();for(let j=0;j<8;j++){const t=j*TAU/8,r=j%2?z*.35:z*1.6;c.lineTo(px+Math.cos(t)*r,py+Math.sin(t)*r)}c.fill()}
- else if(sad>0){c.fillStyle='#fff';c.font='16px sans-serif';c.textAlign='center';c.fillText('…',x,y-6)}}
-// 쇠사슬: 정면 고리와 옆면 고리를 번갈아
-function chain(len){for(let y=0,i=0;y<len;y+=6.5,i++){c.lineCap='round';
- if(i%2){c.strokeStyle='#2b1a10';c.lineWidth=5;c.beginPath();c.moveTo(0,y);c.lineTo(0,y+7);c.stroke();c.strokeStyle='#8b8f93';c.lineWidth=2.4;c.stroke()}
- else{c.beginPath();c.ellipse(0,y+3.5,3.4,5,0,0,TAU);c.strokeStyle='#2b1a10';c.lineWidth=4;c.stroke();c.strokeStyle='#9da1a5';c.lineWidth=1.8;c.stroke()}}}
+ else if(sad>0&&!IMG['rig-sad']){c.fillStyle='#fff';c.font='16px sans-serif';c.textAlign='center';c.fillText('…',x,y-6)}}
+// 쇠사슬: 한 마디 그림을 드릴 쪽부터 도르래까지 이어 붙인다. 그래서 사슬이 드릴과 함께 풀려 나간다
+function chain(len){const T=IMG.chain,w=10.25,h=17.5;if(!T){c.strokeStyle='#8b8f93';c.lineWidth=4;c.beginPath();c.moveTo(0,0);c.lineTo(0,len);c.stroke();return}
+ for(let y=len;y>0;y-=h){const top=y-h,cut=Math.max(0,-top),k=T.height/h;c.drawImage(T,0,cut*k,T.width,(h-cut)*k,-w/2,top+cut,w,h-cut+.3)}}
 function drawDrill(){const o=O(),a=drill.a,q=drill.load;
  if(mode==='play'&&run.laser&&drill.s==='swing'){c.save();c.strokeStyle='#ff4a3acc';c.lineWidth=2;c.setLineDash([7,8]);c.beginPath();c.moveTo(o.x+Math.sin(a)*(REST+8),o.y+Math.cos(a)*(REST+8));c.lineTo(o.x+Math.sin(a)*900,o.y+Math.cos(a)*900);c.stroke();c.restore()}
  c.save();c.translate(o.x,o.y);c.rotate(-a);const L=drill.l;
