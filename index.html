@@ -30,6 +30,8 @@ button:disabled{opacity:.45;cursor:default}
 #fill{position:absolute;inset:0 auto 0 0;width:0;background:#e08a00;transition:width .25s}
 #goal.ok #fill{background:#1f8f4d}
 #goal span{position:relative}
+/* 가로로 눕힌 휴대폰: 점수판이 두더지를 가리지 않게 왼쪽에 모은다 */
+@media (orientation:landscape) and (max-height:520px){#hud{inset:0 auto auto 0;margin:0;width:220px;grid-template-columns:1fr auto}.r{grid-column:1/-1;justify-self:start}}
 #side{position:absolute;right:12px;display:grid;gap:8px;justify-items:end}
 #side button{padding:0 14px;background:var(--red);color:#fff;box-shadow:0 4px 0 #8c1f12}
 #side #next{background:#1f8f4d;box-shadow:0 4px 0 #115a2f}
@@ -157,17 +159,17 @@ async function lbTop(){
  return(await res.json()).filter(x=>x.document).map(x=>{const f=x.document.fields||{},n=k=>+(f[k]&&f[k].integerValue||0);return{id:x.document.name,name:f.name&&f.name.stringValue||'?',day:n('day'),money:n('money'),at:n('at')}})}
 
 /* ---------- 상태 ---------- */
-let W=380,H=720,S=1,D=1;let GY=228,PY=GY-72;
+// 광산은 어느 기기에서나 휴대폰 크기 하나. 순위를 함께 보므로 조건이 같아야 한다. 넓은 화면의 남는 곳은 배경만 보인다
+const FIELD={hw:174,h:740};
+let W=380,H=720,S=1,D=1;const GY=228,PY=GY-72;
 let mode='title',run=null,items=[],parts=[],pops=[],earned=0,target=1,left=60,total=0,combo=0,shake=0,goalSaid=false;
 let drill={s:'swing',t:0,a:0,l:REST,load:null,spin:0,fast:false},crank=0,cheer=0,sad=0,clock=0,lastTick=99,bg=null,dig=null,dg=null;
-const O=()=>({x:W/2,y:PY+14}),half=()=>field?field.hw:Math.min(W/2-16,330),zone=n=>OPEN[Math.floor((n-1)/3)%OPEN.length],areaOf=n=>AREAS[zone(n)];
+const O=()=>({x:W/2,y:PY+14}),half=()=>FIELD.hw,zone=n=>OPEN[Math.floor((n-1)/3)%OPEN.length],areaOf=n=>AREAS[zone(n)];
 
 function keep(){if(!run.test)save.run={...run};store()}
 function newRun(){return{stage:1,wallet:0,earnedAll:0,motor:0,bombs:1,laser:false,clock:false,polish:false}}
 
-// 단계를 시작할 때의 화면에 맞춰 정한 광산 크기. 도중에 창이 바뀌면 배치는 두고 통째로 줄여서 보여 준다
-let field=null;
-function relayout(){field=null;resize();generate(3)}
+function relayout(){resize();generate(3)}
 
 /* ---------- 단계 만들기 ---------- */
 function plan(n){const p=[],add=(k,s,m)=>{for(let i=0;i<m;i++)p.push([k,s])};
@@ -182,7 +184,7 @@ function plan(n){const p=[],add=(k,s,m)=>{for(let i=0;i<m;i++)p.push([k,s])};
  for(let i=0,m=n>=2?Math.min(4,1+Math.floor(n/3)):0;i<m;i++)add('tnt',n>=6&&i===0?2:n>=4&&i<2?1:ri(0,n>=3?1:0),1);add('beetle',0,n>=4?Math.min(2,Math.floor(n/4)):0);add('diamond',0,n>=3?ri(1,Math.min(3,Math.floor(n/3))):0);
  add('bag',0,ri(1,2));add('copper',1,z?1:2);add('gold',0,ri(2,4));add('silver',0,ri(2,3));add('copper',0,ri(2,3));add('stone',0,2);return p}
 function generate(n){
- items=[];const o=O(),hw=half(),y0=GY+34,y1=H-18;
+ items=[];const o=O(),hw=half(),y0=GY+34,y1=FIELD.h-18;
  for(const[k,s]of plan(n)){const K=KIND[k],r=K.r[s];
   // 비싼 것일수록 깊은 곳에
   const deep=k==='diamond'?.6:k==='gold'&&s===2?.45:k==='fossil'?.4:k==='beetle'?.3:{mask:.45,tusk:.35,ice:.25,egg:.5,ruby:.5,star:.5,lava:.15}[k]||(s===2?.25:0);
@@ -197,7 +199,7 @@ function generate(n){
  total=items.reduce((a,q)=>a+q.v*(LOCAL.flat().includes(q.k)?.35:1),0);
 }
 function startStage(){
- const d=level(run.stage);field=null;resize();generate(run.stage);field={hw:half(),h:H};
+ const d=level(run.stage);generate(run.stage);
  target=Math.round(total*d.goal/10)*10;
  left=d.time+(run.clock?10:0);earned=0;combo=0;goalSaid=false;lastTick=99;parts=[];pops=[];shake=0;
  if(run.polish)items.forEach(q=>{if(q.k==='stone')q.v*=8});
@@ -265,7 +267,7 @@ function step(dt){
    else if(q.k==='ice'&&!q.hit){q.hit=1;q.img=null;drill.fast=true;burst(t.x,t.y,16,['#dff6ff','#9fdcf5','#fff'],190);tone(1500,.12,'triangle',.1,0,600);pop(q.x,q.y,'쩍! 한 번 더!','#dff6ff',24)}
    else{if(q.k==='ice'){burst(q.x,q.y,34,['#dff6ff','#9fdcf5','#fff'],240);items=items.filter(z=>z!==q);const g=Math.random()<.55,K=KIND[g?'gold':'diamond'],m=g?2:0;q={k:g?'gold':'diamond',s:m,x:q.x,y:q.y,r:K.r[m],v:K.v[m],w:K.w[m],seed:q.seed,dir:1,ph:0};pop(q.x,q.y,'얼음 속에서 '+K.name+'!','#dff6ff',24)}
     drill.load=q;items=items.filter(z=>z!==q);burst(t.x,t.y,9,[areaOf(run.stage).soil[0],areaOf(run.stage).soil[1]],120);q.k==='stone'?sfx.stone():sfx.catch()}hud()}
-  else if(t.x<8||t.x>W-8||t.y>H-6){drillHum(false);drill.s='up';drill.fast=true;combo=0;sfx.empty()}
+  else if(Math.abs(t.x-W/2)>FIELD.hw+8||t.y>FIELD.h-6){drillHum(false);drill.s='up';drill.fast=true;combo=0;sfx.empty()}
  }else{
   const w=drill.load?drill.load.w:0,v=drill.load?UP*(1+run.motor*.2)/(1+w*.55):UP*(drill.hot?.45:1.7);
   drill.l-=v*dt;crank+=dt*clamp(v/35,2,14);if(drill.l<=REST)land()}
@@ -345,6 +347,10 @@ function paintBg(keep){
  if(SOIL){const f=Math.max(W/SOIL.width,dep/SOIL.height);g.save();g.beginPath();g.rect(0,GY,W,dep);g.clip();g.drawImage(SOIL,(W-SOIL.width*f)/2,GY,SOIL.width*f,SOIL.height*f);g.restore()}
  else for(let i=0;i<W*dep/1500;i++){const x=f()*W,y=GY+16+f()*(dep-16);g.fillStyle=f()<.5?'#ffffff16':'#00000022';g.beginPath();g.ellipse(x,y,2+f()*5,1.5+f()*3,f()*3,0,TAU);g.fill()}
  g.fillStyle=A.top;g.beginPath();g.moveTo(0,GY-3);g.lineTo(W,GY-3);for(let x=W;x>=-9;x-=9)g.lineTo(x,GY+8+((x/9|0)%2?5:0)+f()*4);g.fill();g.fillStyle='#ffffff40';g.fillRect(0,GY-3,W,3);
+ // 광산 바깥은 살짝 어둡게 해서 드릴이 닿는 곳을 알려 준다
+ const edge=FIELD.hw+10;g.fillStyle='rgba(20,8,4,.32)';
+ if(W/2>edge){g.fillRect(0,GY+8,W/2-edge,H);g.fillRect(W/2+edge,GY+8,W/2-edge,H)}
+ if(H>FIELD.h)g.fillRect(Math.max(0,W/2-edge),FIELD.h,Math.min(W,edge*2),H-FIELD.h);
  if(keep&&dig)return;
  dig=document.createElement('canvas');dig.width=cv.width;dig.height=cv.height;dg=dig.getContext('2d');dg.scale(k,k);dg.strokeStyle='rgba(20,8,4,.34)';dg.lineWidth=15;dg.lineCap='butt'}
 
@@ -466,13 +472,10 @@ on('snd',()=>{save.mute=!save.mute;if(save.mute)drillHum(false);store();hud()});
 addEventListener('keydown',e=>{if(e.repeat)return;if(mode==='play'){if(e.code==='Space'||e.code==='ArrowDown'){if(e.target.tagName==='BUTTON')e.target.blur();e.preventDefault();audio();fire()}else if(e.code==='KeyB'||e.code==='ArrowUp'){e.preventDefault();useBomb()}else if(e.code==='KeyP'||e.code==='Escape')pauseGame()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pauseGame()});
 function resize(){const b=$('game').getBoundingClientRect();if(!b.width||!b.height)return;const ow=W;
- const full=Math.min(b.width/380,b.height/700),oy=GY;S=full;
- // 줄여서 보여 줄 때도 땅 높이는 화면에서 그 자리에 둔다. 그래야 두더지가 점수판에 가리지 않는다
- if(field)S=Math.max(.05,Math.min(full,b.width/(field.hw*2+32),(b.height-228*full)/(field.h-228)));
- GY=228*full/S;PY=GY-72;W=b.width/S;H=b.height/S;D=Math.min(2,devicePixelRatio||1);cv.width=Math.round(b.width*D);cv.height=Math.round(b.height*D);
- for(const q of[...items,...parts,...pops]){q.x+=(W-ow)/2;q.y+=GY-oy}
- $('side').style.top=PY*S-26+'px';$('side').style.right=Math.max(10,b.width/2-330)+'px';paintBg()}
-new ResizeObserver(()=>mode==='title'?relayout():resize()).observe($('game'));
+ S=Math.min(b.width/380,b.height/FIELD.h);W=b.width/S;H=b.height/S;D=Math.min(2,devicePixelRatio||1);cv.width=Math.round(b.width*D);cv.height=Math.round(b.height*D);
+ for(const q of[...items,...parts,...pops])q.x+=(W-ow)/2;
+ $('side').style.top=PY*S-26+'px';$('side').style.right=Math.max(10,b.width/2-190*S-88)+'px';paintBg()}
+new ResizeObserver(resize).observe($('game'));
 
 titleSheet();loadArt();
 document.fonts&&document.fonts.load('17px GGTitle','가').then(()=>items.forEach(q=>q.img=null)).catch(()=>{});
