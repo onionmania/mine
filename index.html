@@ -141,7 +141,7 @@ function tone(f,d,type='square',v=.06,at=0,to){if(save.mute||!ac)return;const t=
 function noise(d,v,fq){if(save.mute||!ac)return;const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length)**2;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=fq;g.gain.value=v;s.connect(f).connect(g).connect(ac.destination);s.start()}
 // 녹음한 효과음. 못 불러오면(파일로 바로 열었을 때 등) 합성음으로 대신한다
 const SND={},raw={},loops={};
-for(const n of['launch','chain1','chain2','winch'])raw[n]=fetch(`snd/${n}.mp3`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+for(const n of['launch','chain1','chain2','winch','gold','gem'])raw[n]=fetch(`snd/${n}.mp3`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
 let decoding=false;
 function loadSounds(){if(decoding||!ac)return;decoding=true;
  for(const n in raw)raw[n].then(b=>b&&ac.decodeAudioData(b,buf=>{
@@ -150,6 +150,10 @@ function loadSounds(){if(decoding||!ac)return;decoding=true;
   SND[n]={buf,from:i/buf.sampleRate,to:(j+1)/buf.sampleRate}},()=>{}))}
 function play(n,vol,rate=1,loop=false){const x=SND[n];if(!x||!ac||save.mute)return null;const s=ac.createBufferSource(),g=ac.createGain();s.buffer=x.buf;s.playbackRate.value=rate;g.gain.value=vol;
  if(loop){s.loop=true;s.loopStart=x.from;s.loopEnd=x.to}s.connect(g).connect(ac.destination);s.start(0,x.from);return{s,g}}
+// 무언가를 잡는 순간. 연속으로 잡을수록 음이 올라간다
+function grab(q){if(q.k==='stone')return sfx.stone();
+ const n=q.k==='gold'?'gold':['silver','diamond','ruby'].includes(q.k)?'gem':'';
+ if(!(n&&play(n,.8,2**(Math.min(combo,5)/12)*rnd(.97,1.03))))sfx.catch()}
 // 드릴이 내려갈 때는 사슬 두 가지를 겹치고, 올라올 때는 감개 소리. 무거울수록 느리고 낮게
 function drillSound(){const kind=mode==='play'&&!save.mute?(drill.s==='down'?'down':drill.s==='up'?'up':''):'';
  const rate=drill.load?clamp(1.2-drill.load.w*.08,.65,1.15):drill.hot?.7:1.3;
@@ -292,7 +296,7 @@ function step(dt){
    else if(q.k==='lava'){drill.hot=true;combo=0;sad=1.6;burst(t.x,t.y,20,['#ff8a1f','#ffd24a','#d63a26'],200);sfx.empty();pop(t.x,t.y,'앗 뜨거!','#ffb36b',28)}
    else if(q.k==='ice'&&!q.hit){q.hit=1;q.img=null;drill.fast=true;burst(t.x,t.y,16,['#dff6ff','#9fdcf5','#fff'],190);tone(1500,.12,'triangle',.1,0,600);pop(q.x,q.y,'쩍! 한 번 더!','#dff6ff',24)}
    else{if(q.k==='ice'){burst(q.x,q.y,34,['#dff6ff','#9fdcf5','#fff'],240);items=items.filter(z=>z!==q);const g=Math.random()<.55,K=KIND[g?'gold':'diamond'],m=g?2:0;q={k:g?'gold':'diamond',s:m,x:q.x,y:q.y,r:K.r[m],v:K.v[m],w:K.w[m],seed:q.seed,dir:1,ph:0};pop(q.x,q.y,'얼음 속에서 '+K.name+'!','#dff6ff',24)}
-    drill.load=q;items=items.filter(z=>z!==q);burst(t.x,t.y,9,[areaOf(run.stage).soil[0],areaOf(run.stage).soil[1]],120);q.k==='stone'?sfx.stone():sfx.catch()}hud()}
+    drill.load=q;items=items.filter(z=>z!==q);burst(t.x,t.y,9,[areaOf(run.stage).soil[0],areaOf(run.stage).soil[1]],120);grab(q)}hud()}
   else if(Math.abs(t.x-W/2)>FIELD.hw+8||t.y>FIELD.h-6){drill.s='up';drill.fast=true;combo=0;sfx.empty()}
  }else{
   const w=drill.load?drill.load.w:0,v=drill.load?UP*(1+run.motor*.2)/(1+w*.55):UP*(drill.hot?.45:1.7);
