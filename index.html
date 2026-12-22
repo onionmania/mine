@@ -120,7 +120,7 @@ const KIND={
 const DEX=['copper','silver','gold','fossil','diamond','beetle','bag','potato','worm','mask','tusk','ruby','egg','star','alien'];
 const LOCAL=[['potato','worm'],['mask','scorpion'],['tusk','ice'],['ruby','egg','lava'],['star','alien']];
 const JUNK=['tnt','stone','lava','scorpion'];
-const DOWN=430,UP=340,BLAST=[52,84,128],REST=52,MAXA=1.27;
+const DOWN=430,UP=340,BLAST=[52,84,128],REST=74,MAXA=1.27;
 const AREAS=[
  {name:'초원 언덕',sky:['#5fc3e8','#e4f6dc'],hill:['#a5d6a0','#7dbd6c'],top:'#5fa03c',soil:['#94623a','#7b4d2d','#623a23','#482918']},
  {name:'붉은 사막',sky:['#f58b4c','#ffe2a3'],hill:['#eeb064','#dc9147'],top:'#f0c063',soil:['#cc8644','#ad6833','#8a4c28','#66361e']},
@@ -188,7 +188,7 @@ const BASE={hw:174,h:740},FIELD={...BASE};
 let W=380,H=720,S=1,D=1;const GY=228,PY=GY-72;
 let mode='title',run=null,items=[],parts=[],pops=[],earned=0,target=1,left=60,total=0,combo=0,shake=0,goalSaid=false;
 let drill={s:'swing',t:0,a:0,l:REST,load:null,spin:0,fast:false},crank=0,cheer=0,sad=0,clock=0,lastTick=99,bg=null,dig=null,dg=null;
-const O=()=>({x:W/2,y:PY+14}),half=()=>FIELD.hw,zone=n=>OPEN[Math.floor((n-1)/3)%OPEN.length],areaOf=n=>AREAS[zone(n)];
+const O=()=>({x:W/2,y:PY+4}),half=()=>FIELD.hw,zone=n=>OPEN[Math.floor((n-1)/3)%OPEN.length],areaOf=n=>AREAS[zone(n)];
 
 function keep(){if(!run.test)save.run={...run};store()}
 function newRun(){return{stage:1,wallet:0,earnedAll:0,motor:0,laser:false,polish:false}}
@@ -301,7 +301,7 @@ function step(dt){
 
 /* ---------- 그림 파일: 없거나 아직 안 불러왔으면 코드 그림으로 대신한다 ---------- */
 const IMG={};
-const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','drill','claw','mole-turn','mole-pull','mole-cheer','mole-sad','tnt0','tnt1','tnt2','bench','wheel','sky1.jpg','sky2.jpg','sky3.jpg','sky4.jpg','sky5.jpg','soil1.jpg','soil2.jpg','soil3.jpg','soil4.jpg','soil5.jpg',
+const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','head-drill','head-claw','rig','tnt0','tnt1','tnt2','sky1.jpg','sky2.jpg','sky3.jpg','sky4.jpg','sky5.jpg','soil1.jpg','soil2.jpg','soil3.jpg','soil4.jpg','soil5.jpg',
  'potato','worm','mask','scorpion','tusk','ice','ice2','ruby','egg','lava','star','alien'];
 // 하늘과 땅속 그림이 둘 다 위 목록에 있는 지역만 열린다. 예) sky4.jpg 와 soil4.jpg 를 넣으면 화산 지대가 열린다
 const OPEN=AREAS.map((_,i)=>i).filter(i=>FILES.includes(`sky${i+1}.jpg`)&&FILES.includes(`soil${i+1}.jpg`));
@@ -382,57 +382,41 @@ function paintBg(keep){
 
 /* ---------- 그림: 두더지와 드릴 ---------- */
 function ell(x,y,a,b,col,rot=0){c.fillStyle=col;c.beginPath();c.ellipse(x,y,a,b,rot,0,TAU);c.fill()}
-function bench(){const B=IMG.bench;if(B){const h=GY+3-(PY-15),w=B.width*h/B.height;c.imageSmoothingQuality='high';c.drawImage(B,W/2-w/2,PY-15,w,h)}}
-function rig(){const x=W/2;c.lineCap='round';
- if(!IMG.bench){
- for(const d of[-1,1]){c.strokeStyle='#4a2a14';c.lineWidth=10;c.beginPath();c.moveTo(x+d*58,PY+2);c.lineTo(x+d*76,GY);c.stroke();c.strokeStyle='#a56a38';c.lineWidth=6;c.stroke()}
- c.fillStyle='#4a2a14';c.fillRect(x-72,PY-6,144,14);c.fillStyle='#bf7f45';c.fillRect(x-70,PY-4,140,7);c.fillStyle='#8a552b';c.fillRect(x-70,PY+3,140,3)}
- // 감는 바퀴
- const wx=x+36,wy=PY-34;c.strokeStyle='#39424a';c.lineWidth=5;c.beginPath();c.moveTo(wx-10,PY-6);c.lineTo(wx,wy);c.lineTo(wx+10,PY-6);c.stroke();
- if(IMG.wheel){c.save();c.translate(wx,wy);c.rotate(crank);c.drawImage(IMG.wheel,-17,-17,34,34);c.restore()}else{
- ell(wx,wy,14,14,'#39424a');ell(wx,wy,10,10,'#d63a26');
- c.strokeStyle='#fff';c.lineWidth=2.5;for(let i=0;i<3;i++){const a=crank+i*TAU/6;c.beginPath();c.moveTo(wx+Math.cos(a)*10,wy+Math.sin(a)*10);c.lineTo(wx-Math.cos(a)*10,wy-Math.sin(a)*10);c.stroke()}}
- const hx=wx+Math.cos(crank)*12,hy=wy+Math.sin(crank)*12;
- // 두더지
- const heavy=drill.s==='up'&&drill.load&&drill.load.w>=4,hop=cheer>0?Math.abs(Math.sin(clock*11))*9:Math.sin(clock*3)*1,mx=x-12+(heavy?-3:0),my=PY-6-hop;
- const pose=IMG[cheer>0?'mole-cheer':sad>0?'mole-sad':heavy?'mole-pull':'mole-turn'];
- if(pose){const f=71/286,reel=drill.s==='up',w=pose.width*f,h=pose.height*f,px=x+(cheer>0||sad>0?-6:heavy?0:7);
-  c.save();c.imageSmoothingQuality='high';c.translate(px+(reel?Math.cos(crank)*1.6:0),PY-5-(cheer>0?hop*.7:0));
-  if(reel)c.rotate(Math.sin(crank)*.03);const br=calm?0:Math.sin(clock*3)*.008;c.scale(1-br,1+br);c.drawImage(pose,-w/2,-h,w,h);c.restore();return}
- c.save();c.translate(mx,my);if(heavy)c.rotate(-.1+Math.sin(clock*20)*.02);
- ell(-9,-1,9,5,'#e88f86');ell(9,-1,9,5,'#e88f86');ell(0,-22,21,23,'#5b4038');ell(0,-15,17,16,'#2f6fb5');c.fillStyle='#2f6fb5';c.fillRect(-13,-30,5,16);c.fillRect(8,-30,5,16);ell(-10,-25,2,2,'#ffc52e');ell(10,-25,2,2,'#ffc52e');
- ell(0,-41,19,16,'#6d4e44');ell(4,-36,12,8,'#e0bfa6');ell(8,-40,6,4.6,'#f0716c');ell(6,-41.5,1.8,1.2,'#ffd0cc');
- if(sad>0){c.strokeStyle='#1d120e';c.lineWidth=2.2;for(const e of[-6,3]){c.beginPath();c.moveTo(e-2,-48);c.lineTo(e+2,-44);c.moveTo(e+2,-48);c.lineTo(e-2,-44);c.stroke()}}else{ell(-6,-46,3,3.6,'#1d120e');ell(3,-46.5,3,3.6,'#1d120e');ell(-5,-47.3,1,1.2,'#fff');ell(4,-47.8,1,1.2,'#fff')}
- c.strokeStyle='#5a2a22';c.lineWidth=2;c.beginPath();sad>0?c.arc(4,-28,4,Math.PI*1.15,Math.PI*1.85):c.arc(4,-34,4.5,.25,Math.PI-.4);c.stroke();
- c.fillStyle='#ffc52e';c.beginPath();c.arc(-1,-50,18,Math.PI,0);c.fill();c.fillStyle='#d98a00';c.fillRect(-21,-52,42,5);ell(6,-59,5.5,5.5,'#39424a');ell(6,-59,3.8,3.8,'#fffbe0');
- if(heavy)ell(-22,-46+(clock*30%12),2.4,3.6,'#9fe2ff');
- c.strokeStyle='#5b4038';c.lineWidth=8;c.beginPath();
- if(cheer>0){c.moveTo(-15,-28);c.lineTo(-27,-48);c.moveTo(15,-28);c.lineTo(28,-46);c.stroke();ell(-28,-50,5,5,'#e88f86');ell(29,-48,5,5,'#e88f86')}
- else{const ax=hx-mx,ay=hy-my;c.moveTo(-14,-27);c.quadraticCurveTo(-4,-14,ax-4,ay+3);c.moveTo(14,-27);c.lineTo(ax,ay);c.stroke();ell(ax,ay,5,5,'#e88f86')}
- c.restore()}
+// 권양기: 그림(1037×845) 안에서 도르래 중심은 (517,524). 게임에서는 0.206배로, 도르래를 드릴의 축에 맞춘다
+const RF=.206,RX=517,RY=524;
+function rigPart(x,y,w,h){const R=IMG.rig,k=R.width/1037,o=O();c.drawImage(R,x*k,y*k,w*k,h*k,o.x+(x-RX)*RF,o.y+(y-RY)*RF,w*RF,h*RF)}
+function rig(){const o=O();if(IMG.rig){c.imageSmoothingQuality='high';rigPart(0,0,1037,845);return}
+ c.strokeStyle='#8a552b';c.lineWidth=9;c.lineCap='round';c.beginPath();c.moveTo(o.x-95,GY);c.lineTo(o.x-55,o.y-60);c.lineTo(o.x+55,o.y-60);c.lineTo(o.x+95,GY);c.moveTo(o.x-70,o.y-12);c.lineTo(o.x+70,o.y-12);c.stroke()}
+// 도르래를 쇠사슬 위에 한 번 더 그려서 사슬이 도르래에서 나오게 한다
+function pulley(){const o=O();if(IMG.rig){c.save();c.beginPath();c.ellipse(o.x,o.y,57*RF,62*RF,0,0,TAU);c.clip();rigPart(455,455,124,140);c.restore()}else ell(o.x,o.y,7,7,'#2b3238')}
+// 두더지의 기분: 무거우면 땀, 좋으면 반짝임
+function mood(){const o=O(),x=o.x+(790-RX)*RF,y=o.y+(170-RY)*RF;
+ if(drill.s==='up'&&drill.load&&drill.load.w>=4)for(const i of[0,1])ell(x+(i?15:-15),y+8+((clock*34+i*9)%18),2.2,3.4,'#9fe2ff');
+ else if(cheer>0)for(const i of[0,1,2]){const a=clock*5+i*2.1,z=3+Math.sin(a*2)*1.5,px=x+Math.cos(a*.6+i*2)*24,py=y-4+Math.sin(i*2.6)*9;c.fillStyle='#fff3a0';c.beginPath();for(let j=0;j<8;j++){const t=j*TAU/8,r=j%2?z*.35:z*1.6;c.lineTo(px+Math.cos(t)*r,py+Math.sin(t)*r)}c.fill()}
+ else if(sad>0){c.fillStyle='#fff';c.font='16px sans-serif';c.textAlign='center';c.fillText('…',x,y-6)}}
+// 쇠사슬: 정면 고리와 옆면 고리를 번갈아
+function chain(len){for(let y=0,i=0;y<len;y+=6.5,i++){c.lineCap='round';
+ if(i%2){c.strokeStyle='#2b1a10';c.lineWidth=5;c.beginPath();c.moveTo(0,y);c.lineTo(0,y+7);c.stroke();c.strokeStyle='#8b8f93';c.lineWidth=2.4;c.stroke()}
+ else{c.beginPath();c.ellipse(0,y+3.5,3.4,5,0,0,TAU);c.strokeStyle='#2b1a10';c.lineWidth=4;c.stroke();c.strokeStyle='#9da1a5';c.lineWidth=1.8;c.stroke()}}}
 function drawDrill(){const o=O(),a=drill.a,q=drill.load;
- if(mode==='play'&&run.laser&&drill.s==='swing'){c.save();c.strokeStyle='#ff4a3acc';c.lineWidth=2;c.setLineDash([7,8]);c.beginPath();c.moveTo(o.x+Math.sin(a)*60,o.y+Math.cos(a)*60);c.lineTo(o.x+Math.sin(a)*900,o.y+Math.cos(a)*900);c.stroke();c.restore()}
+ if(mode==='play'&&run.laser&&drill.s==='swing'){c.save();c.strokeStyle='#ff4a3acc';c.lineWidth=2;c.setLineDash([7,8]);c.beginPath();c.moveTo(o.x+Math.sin(a)*(REST+8),o.y+Math.cos(a)*(REST+8));c.lineTo(o.x+Math.sin(a)*900,o.y+Math.cos(a)*900);c.stroke();c.restore()}
  c.save();c.translate(o.x,o.y);c.rotate(-a);const L=drill.l;
- c.strokeStyle='#2b3238';c.lineWidth=5;c.beginPath();c.moveTo(0,0);c.lineTo(0,L-34);c.stroke();c.strokeStyle='#c3ccd3';c.lineWidth=2;c.setLineDash([5,4]);c.stroke();c.setLineDash([]);
- const D0=IMG.drill,C0=IMG.claw;
- if(D0&&C0){c.imageSmoothingQuality='high';const top=L-46,f=50/D0.height;
-  if(q){const k=clamp(q.r*2.5,30,72)/C0.width,y=top+22;
-   c.save();c.translate(0,y+107*k+q.r*.12);c.rotate(a);drawItem(q,0,0);c.restore();
-   c.drawImage(C0,0,134,C0.width,C0.height-134,-C0.width*k/2,y,C0.width*k,(C0.height-134)*k);
-   c.drawImage(C0,0,0,C0.width,143,-C0.width*f/2,top,C0.width*f,143*f)}
-  else{const down=drill.s==='down';if(down)c.scale(Math.sin(drill.spin*2)<0?-1:1,1);c.drawImage(D0,-D0.width*f/2+(down&&!calm?Math.sin(drill.spin*3)*.8:0),top,D0.width*f,50)}
- }else{
- if(q){const r=q.r;c.save();c.translate(0,L+r-6);c.rotate(a);drawItem(q,0,0);c.restore();c.strokeStyle='#2b3238';c.lineWidth=5;for(const d of[-1,1]){c.beginPath();c.moveTo(d*7,L-24);c.quadraticCurveTo(d*(r+9),L-8,d*(r*.82),L+r*.75);c.stroke()}}
- c.fillStyle='#2b3238';c.beginPath();c.roundRect(-11,L-37,22,16,4);c.fill();c.fillStyle='#ffc52e';c.fillRect(-9,L-33,18,5);
- if(!q){c.beginPath();c.moveTo(-10,L-21);c.lineTo(10,L-21);c.lineTo(0,L+4);c.closePath();c.fillStyle='#dfe6eb';c.fill();c.save();c.clip();c.strokeStyle='#6f7e89';c.lineWidth=3;const sh=drill.spin*3%8;for(let i=-2;i<5;i++){c.beginPath();c.moveTo(-12,L-24+i*8+sh);c.lineTo(12,L-30+i*8+sh);c.stroke()}c.restore();c.strokeStyle='#2b3238';c.lineWidth=1.8;c.beginPath();c.moveTo(-10,L-21);c.lineTo(10,L-21);c.lineTo(0,L+4);c.closePath();c.stroke()}
- }
- c.restore();ell(o.x,o.y,7,7,'#2b3238');ell(o.x,o.y,3,3,'#ffc52e')}
+ const D0=IMG['head-drill'],C0=IMG['head-claw'],H=64,top=L+4-H;
+ chain(top+4);c.imageSmoothingQuality='high';
+ if(D0&&C0){
+  if(q){const cut=C0.height*357/642,k=clamp(q.r*2.5,32,74),y=top+H*357/676,w=H*404/676;
+   c.save();c.translate(0,y+k*155/404+q.r*.12);c.rotate(a);drawItem(q,0,0);c.restore();
+   c.drawImage(C0,0,cut,C0.width,C0.height-cut,-k/2,y-2,k,(C0.height-cut)*k/C0.width);
+   c.drawImage(C0,0,0,C0.width,cut+2,-w/2,top,w,(y-top)*(cut+2)/cut)}
+  else{const down=drill.s==='down',w=D0.width*H/D0.height;if(down&&!calm)c.translate(Math.sin(drill.spin*3)*.8,0);c.drawImage(D0,-w/2,top,w,H)}
+ }else{if(q){c.save();c.translate(0,L+q.r-6);c.rotate(a);drawItem(q,0,0);c.restore()}ell(0,L-8,9,12,'#8b8f93')}
+ c.restore()}
 function draw(){
  const k=S*D;c.setTransform(k,0,0,k,0,0);if(shake>0&&!calm)c.translate(rnd(-shake,shake)*.5,rnd(-shake,shake)*.5);
  c.drawImage(bg,0,0,W,H);c.drawImage(dig,0,0,W,H);
  for(const q of items)drawItem(q);
  for(const q of items)if((q.k==='diamond'||q.k==='gold'&&q.s===2)&&!calm){const t=(clock*.6+q.ph)%2.4;if(t<.5){const z=Math.sin(t*TAU)*6;c.fillStyle='#fff';c.save();c.translate(q.x-q.r*.4,q.y-q.r*.5);c.beginPath();for(let i=0;i<8;i++){const a=i*TAU/8,r=i%2?z*.25:z;c.lineTo(Math.cos(a)*r,Math.sin(a)*r)}c.fill();c.restore()}}
- bench();drawDrill();rig();
+ rig();drawDrill();pulley();mood();
  for(const p of parts){c.globalAlpha=clamp(p.l*2.5,0,1);ell(p.x,p.y,p.r,p.r,p.c)}c.globalAlpha=1;
  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
  for(const p of pops){c.globalAlpha=clamp(p.l*2.5,0,1);c.font=`${p.z}px GGTitle,sans-serif`;const w=c.measureText(p.t).width/2+8,x=clamp(p.x,w,W-w);c.strokeStyle='#2a1509';c.lineWidth=6;c.strokeText(p.t,x,p.y);c.fillStyle=p.c;c.fillText(p.t,x,p.y)}c.globalAlpha=1}
