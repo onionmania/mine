@@ -1,14 +1,36 @@
-    // 두더지 광산 순위 (이 블록만 기존 규칙의 scores_mole 블록과 바꾼다)
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 순위 검사 (day: 통과한 날, money: 번 돈, hits: 성공 횟수, tries: 쏜 횟수)
+    function okMole() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['name','day','money','score','at','hits','tries'])
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 8
+        && d.day is int && d.day >= 0 && d.day <= 999
+        && d.money is int && d.money >= 0 && d.money <= 9999999
+        && d.score == d.day * 10000000 + d.money
+        && d.at is int
+        && ((!('hits' in d) && !('tries' in d))
+          || (d.hits is int && d.tries is int
+            && d.hits >= 0 && d.hits <= d.tries && d.tries <= 99999));
+    }
+
+    // ---------- 순위 ----------
     match /scores_mole/{id} {
       allow read: if true;
-      allow create: if request.resource.data.keys().hasOnly(['name','day','money','score','at','hits','tries'])
-        && request.resource.data.name is string
-        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 8
-        && request.resource.data.day is int && request.resource.data.day >= 0 && request.resource.data.day <= 999
-        && request.resource.data.money is int && request.resource.data.money >= 0 && request.resource.data.money <= 9999999
-        && request.resource.data.score == request.resource.data.day * 10000000 + request.resource.data.money
-        && request.resource.data.at is int
-        && (!('tries' in request.resource.data) || (request.resource.data.tries is int && request.resource.data.hits is int
-          && request.resource.data.hits >= 0 && request.resource.data.hits <= request.resource.data.tries
-          && request.resource.data.tries <= 99999));
+      allow create: if okMole();
+      allow update, delete: if false;
     }
+
+    // ---------- 방문자 수 ----------
+    match /visits/{id} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['n'])
+                    && request.resource.data.n == 1;
+      allow update: if request.resource.data.keys().hasOnly(['n'])
+                    && request.resource.data.n == resource.data.n + 1;
+      allow delete: if false;
+    }
+  }
+}
