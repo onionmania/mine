@@ -215,7 +215,9 @@ let drill={s:'swing',t:0,a:0,l:REST,load:null,spin:0,fast:false},crank=0,cheer=0
 const O=()=>({x:W/2,y:PY+4}),half=()=>FIELD.hw,zone=n=>OPEN[Math.floor((n-1)/2)%OPEN.length],areaOf=n=>AREAS[zone(n)];
 
 function keep(){if(!run.test)save.run={...run};store()}
-function newRun(){return{stage:1,wallet:0,earnedAll:0,motor:0,laser:false,polish:false}}
+function newRun(){return{stage:1,wallet:0,earnedAll:0,motor:0,laser:false,polish:0}}
+// 돌 광택제: 단계마다 5배씩, 3단계(15배)까지. 15배면 큰 돌이 큰 은과 비슷해진다
+const POLISH=3,stoneX=(n=+run.polish)=>n?n*5:1;
 
 function relayout(){resize();generate(3)}
 // 광산 크기가 (hw,h)에서 지금 크기로 바뀔 때 보물의 간격을 맞춘다. cx는 예전 화면의 가운데
@@ -255,14 +257,14 @@ function startStage(){
  const d=level(run.stage);generate(run.stage);
  target=Math.round(total*d.goal/10)*10;
  left=d.time;earned=0;combo=0;goalSaid=false;lastTick=99;parts=[];pops=[];shake=0;
- if(run.polish)items.forEach(q=>{if(q.k==='stone')q.v*=8});
+ items.forEach(q=>{if(q.k==='stone')q.v*=stoneX()});
  drill={s:'swing',t:0,a:0,l:REST,load:null,spin:0,fast:false};
  keep();paintBg();mode='play';hideSheet();hud();
  pop(W/2,GY+60,`목표 ${won(target)}`,'#fff',30,2);
 }
 function endStage(){
   if(earned>=target||run.test){const bonus=Math.max(0,Math.ceil(left))*2;run.wallet+=bonus;run.earnedAll+=earned+bonus;
-  const done=run.stage;run.stage++;run.laser=run.polish=false;keep();sfx.win();mode='shop';shopSheet(done,bonus);
+  const done=run.stage;run.stage++;keep();sfx.win();mode='shop';shopSheet(done,bonus);
  }else{sfx.lose();mode='over';
   // 목표를 못 채우면 도전이 끝나고, 그때까지의 성적을 순위표에 올릴 수 있다
   const day=run.stage-1,money=run.earnedAll+earned,short=target-earned;save.run=null;save.pending=money>0?{day,money,short}:null;store();
@@ -498,11 +500,11 @@ function clearBehind(){const g=$('game').getBoundingClientRect(),R=[...document.
 // 지금까지 모은 보물
 function dexSheet(){sheet(`<h2>내 보물</h2><ul class="dex">${DEX.filter(k=>!shut.includes(k)).map(k=>`<li class="${save.dex[k]?'':'no'}"><canvas width="88" height="88" data-k="${k}"></canvas>${save.dex[k]?KIND[k].name+'<br>'+save.dex[k]+'개':'?'}</li>`).join('')}</ul><button class="big" id="home">처음 화면으로</button>`);paintDex();on('home',titleSheet)}
 const SHOP=[
- {id:'motor',n:()=>`힘센 모터 ${run.motor+1}단계`,d:'계속 20% 빨라져요',p:()=>1500+run.motor*1200,own:()=>run.motor>=6,buy:()=>run.motor++},
- {id:'laser',n:()=>'조준 레이저',d:'다음 날 하루만 길이 보여요',p:()=>900,own:()=>run.laser,buy:()=>run.laser=true},
- {id:'polish',n:()=>'돌 광택제',d:'다음 날 하루만 돌 값 8배',p:()=>700,own:()=>run.polish,buy:()=>run.polish=true}];
+ {id:'motor',n:()=>run.motor>=6?'힘센 모터':`힘센 모터 ${run.motor+1}단계`,d:'계속 20% 빨라져요',p:()=>1500+run.motor*1200,own:()=>run.motor>=6,full:'최고 단계',buy:()=>run.motor++},
+ {id:'laser',n:()=>'조준 레이저',d:'날아갈 길이 계속 보여요',p:()=>2000,own:()=>run.laser,full:'적용 중',buy:()=>run.laser=true},
+ {id:'polish',n:()=>run.polish>=POLISH?'돌 광택제':`돌 광택제 ${+run.polish+1}단계`,get d(){return run.polish>=POLISH?`돌 값 ${stoneX()}배`:`돌 값 ${stoneX()}배 → ${stoneX(+run.polish+1)}배`},p:()=>700+run.polish*500,own:()=>run.polish>=POLISH,full:'최고 단계',buy:()=>run.polish=+run.polish+1}];
 function shopSheet(done,bonus){
- sheet(`<h2>${run.test?`연습 ${done}일차 끝`:`${done}일차 통과!`}</h2><p class="purse"><img src="img/coin.png" width="44" height="44" alt="내 지갑"><b>${won(run.wallet)}</b></p><div class="shop">${SHOP.map(s=>{const o=s.own();return`<button id="b-${s.id}" class="${o?'own':''}" ${o||run.wallet<s.p()?'disabled':''}><img src="img/shop-${s.id}.png" width="50" height="50" alt=""><span>${s.n()}</span><small>${s.d}</small><b>${o?'준비됨':`<img src="img/coin.png" width="18" height="18" alt="">${s.p().toLocaleString('ko-KR')}`}</b></button>`}).join('')}</div><button class="big" id="go">${run.stage}일차 시작 (${areaOf(run.stage).name})</button>`);
+ sheet(`<h2>${run.test?`연습 ${done}일차 끝`:`${done}일차 통과!`}</h2><p class="purse"><img src="img/coin.png" width="44" height="44" alt="내 지갑"><b>${won(run.wallet)}</b></p><div class="shop">${SHOP.map(s=>{const o=s.own();return`<button id="b-${s.id}" class="${o?'own':''}" ${o||run.wallet<s.p()?'disabled':''}><img src="img/shop-${s.id}.png" width="50" height="50" alt=""><span>${s.n()}</span><small>${s.d}</small><b>${o?s.full:`<img src="img/coin.png" width="18" height="18" alt="">${s.p().toLocaleString('ko-KR')}`}</b></button>`}).join('')}</div><button class="big" id="go">${run.stage}일차 시작 (${areaOf(run.stage).name})</button>`);
  SHOP.forEach(s=>on('b-'+s.id,()=>{if(s.own()||run.wallet<s.p())return;run.wallet-=s.p();s.buy();sfx.buy();keep();const y=$('panel').scrollTop;shopSheet(done,bonus);$('panel').scrollTop=y}));on('go',enter)}
 const esc=t=>String(t).replace(/[&<>"']/g,m=>`&#${m.charCodeAt(0)};`);
 const whenText=t=>{if(!t)return'';const d=new Date(t),z=n=>String(n).padStart(2,'0');return`${d.getMonth()+1}/${d.getDate()}<br>${z(d.getHours())}:${z(d.getMinutes())}`};
