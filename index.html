@@ -209,7 +209,11 @@ async function visit(){const day=new Date(Date.now()+9*36e5).toISOString().slice
    const[t,d]=await Promise.all([get('total'),get('d'+day)]);vis={t,d}}
  }catch(e){}
  paint()}
-async function lbTop(){
+// 순위를 한 번 열면 최대 100회 읽는다. 같은 기기에서는 5분 동안 받아 둔 것을 다시 보여 준다 (fresh: 방금 내 기록을 올렸을 때)
+async function lbTop(fresh){let old=null;try{old=JSON.parse(localStorage.getItem('mole-rank')||'null')}catch(e){}
+ if(!fresh&&old&&Array.isArray(old.a)&&Date.now()-old.at<3e5)return old.a;
+ const a=await lbFetch();try{localStorage.setItem('mole-rank',JSON.stringify({at:Date.now(),a}))}catch(e){}return a}
+async function lbFetch(){
  const res=await lbSend(lbUrl(':runQuery'),{structuredQuery:{from:[{collectionId:LB.col}],orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}],limit:100}});
  if(!res.ok)throw new Error(res.status);
  return(await res.json()).filter(x=>x.document).map(x=>{const f=x.document.fields||{},n=k=>+(f[k]&&f[k].integerValue||0);return{id:x.document.name,name:f.name&&f.name.stringValue||'?',day:n('day'),money:n('money'),at:n('at'),hits:n('hits'),tries:n('tries')}})}
@@ -583,7 +587,7 @@ async function rankSheet(mine){
  sheet(`<h2>순위 100위</h2><div class="rank" id="rk"><p>불러오는 중…</p></div><button class="big" id="go">새로 시작</button><button class="alt" id="home">처음 화면으로</button>`);
  on('go',()=>{run=newRun();enter()});on('home',titleSheet);
  const box=$('rk');let a;
- try{a=await lbTop()}catch(e){box.innerHTML='<p>순위를 불러올 수 없어요</p>';return}
+ try{a=await lbTop(!!mine)}catch(e){box.innerHTML='<p>순위를 불러올 수 없어요</p>';return}
  box.innerHTML=a.length?`<table><thead><tr><th>순위</th><th>닉네임</th><th>일시</th><th class="r">금액</th><th>일차</th><th>성공률</th></tr></thead><tbody>${a.map((q,i)=>`<tr class="${q.id===mine?'me':''}"><td class="${i<3?'m':''}">${['🥇','🥈','🥉'][i]||i+1}</td><td>${esc(lbBad(q.name)?'익명':q.name)}</td><td class="w">${whenText(q.at)}</td><td class="r">${q.money.toLocaleString('ko-KR')}</td><td>${q.day}일</td><td class="p">${rate(q)}</td></tr>`).join('')}</tbody></table>`:'<p>아직 기록이 없어요. 첫 번째가 되어 보세요!</p>';
  const me=box.querySelector('.me');if(me)me.scrollIntoView({block:'center'})}
 function practiceSheet(){
