@@ -54,6 +54,7 @@ button:disabled{opacity:.45;cursor:default}
 #panel{background:var(--paper);width:100%;max-width:560px;max-height:100%;overflow:auto;border-radius:20px;padding:18px 18px 20px;box-shadow:0 6px 0 #0005}
 #panel h1,#panel h2{margin:0;font-weight:400;font-size:34px;line-height:1.1}
 #panel h2{font-size:29px}
+#panel button{transition:opacity .2s}#panel.wait button{opacity:.4}
 /* 처음 화면: 흰 판 없이 땅 위에 제목 그림과 버튼만 */
 #panel.menu{align-self:start;margin-top:calc(var(--ground,240px) - 12px);max-width:372px;max-height:calc(100% - var(--ground,240px) + 12px);padding:0 4px 8px;background:none;box-shadow:none;border-radius:0}
 #panel.menu h1 img{display:block;width:100%;height:auto}
@@ -292,11 +293,11 @@ function startStage(){
 }
 function endStage(){
   if(earned>=target||run.test){const bonus=Math.max(0,Math.ceil(left))*2;run.wallet+=bonus;run.earnedAll+=earned+bonus;
-  const done=run.stage;run.stage++;keep();sfx.win();mode='shop';shopSheet(done,bonus);
+  const done=run.stage;run.stage++;keep();sfx.win();mode='shop';shopSheet(done,bonus);settle();
  }else{sfx.lose();mode='over';
   // 목표를 못 채우면 도전이 끝나고, 그때까지의 성적을 순위표에 올릴 수 있다
   const day=run.stage-1,money=run.earnedAll+earned,short=target-earned;save.run=null;save.pending=money>0?{day,money,short}:null;store();
-  save.pending?recordSheet():overSheet(short)}
+  save.pending?recordSheet():overSheet(short);settle()}
 }
 
 /* ---------- 진행 ---------- */
@@ -527,6 +528,12 @@ function hud(){const n=run?run.stage:1;$('st').textContent=n+'일차';$('area').
  tickHud();$('hud').hidden=mode==='title'||mode==='intro'}
 function hideSheet(){$('sheet').hidden=true;document.activeElement&&document.activeElement.blur()}
 function sheet(h,cls=''){$('panel').className=cls;$('panel').innerHTML=h;$('sheet').hidden=false;$('panel').scrollTop=0;hud()}
+// 하루가 끝난 순간 게임하던 터치가 이어져 버튼이 눌리지 않게 잠깐 잠근다.
+// 적어도 1초, 그 뒤로는 마지막 터치에서 0.6초가 지나야 풀린다 (계속 눌러도 3초면 풀림)
+let settling=0;
+function settle(){const p=$('panel'),t0=performance.now();let last=t0-600;clearInterval(settling);p.inert=true;p.classList.add('wait');
+ const tap=()=>last=performance.now();addEventListener('pointerdown',tap,true);
+ settling=setInterval(()=>{const t=performance.now();if(t-t0<3000&&(t-t0<1000||t-last<600))return;clearInterval(settling);removeEventListener('pointerdown',tap,true);p.inert=false;p.classList.remove('wait')},50)}
 const on=(id,f)=>{const e=$(id);e&&(e.onclick=()=>{audio();f()})};
 function paintDex(){document.querySelectorAll('#panel canvas').forEach(e=>{const g=e.getContext('2d');g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,e.width,e.width);g.translate(e.width/2,e.width/2);g.scale(e.width/46,e.width/46);paint(g,{k:e.dataset.k,s:1,r:17,seed:41})});}
 /* ---------- 앱 설치 ---------- */
