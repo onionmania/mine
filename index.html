@@ -54,6 +54,7 @@ button:disabled{opacity:.45;cursor:default}
 #panel{background:var(--paper);width:100%;max-width:560px;max-height:100%;overflow:auto;border-radius:20px;padding:18px 18px 20px;box-shadow:0 6px 0 #0005}
 #panel h1,#panel h2{margin:0;font-weight:400;font-size:34px;line-height:1.1}
 #panel h2{font-size:29px}
+#ak{display:block;width:100%;margin-top:6px;font:inherit;font-size:20px;padding:11px 14px;border:2px solid #d9c6b2;border-radius:12px;background:#fff;color:inherit}
 #ae{color:#b3261e;min-height:1.4em}
 #panel button{transition:opacity .2s}#panel.wait button{opacity:.4}
 /* 처음 화면: 흰 판 없이 땅 위에 제목 그림과 버튼만 */
@@ -599,15 +600,17 @@ function recordSheet(){const r=save.pending;
 // 순위를 새 저장소로 옮긴 안내. 2026년 12월 24일 오후 2시까지만 보인다
 const MOVED=()=>Date.now()<Date.parse('2026-12-24T14:00:00+09:00')?'<p class="moved">데이터베이스 용량 문제로 순위를 새 저장소로 옮겼어요. 기존 기록도 모두 그대로 있어요.</p>':'';
 // 숨은 메뉴: 순위표에서 한 기록의 일시를 7번 연속 누르면 지우기 창이 열린다
+// 비밀번호는 여기 없다. 서버 규칙이 admin/key 문서의 값과 맞는지 확인하고, 맞을 때만 지워진다
 let admId='',admN=0,admT=0;
 function admTap(q){const t=Date.now();if(admId!==q.id||t-admT>700)admN=0;admId=q.id;admT=t;if(++admN<7)return;admN=0;admSheet(q)}
-function admSheet(q){sheet(`<h2>이 기록을 지울까요?</h2><p>${esc(q.name)} · ${q.day}일 · ${won(q.money)}</p><p class="err" id="ae"></p><button class="big" id="ad">지우기</button><button class="alt" id="ac">취소</button>`);
+function admSheet(q){let key='';try{key=localStorage.getItem('mole-key')||''}catch(e){}
+ sheet(`<h2>이 기록을 지울까요?</h2><p>${esc(q.name)} · ${q.day}일 · ${won(q.money)}</p>${key?'':'<label class="nm">관리자 비밀번호<input id="ak" type="password" autocomplete="off"></label>'}<p class="err" id="ae"></p><button class="big" id="ad">지우기</button><button class="alt" id="ac">취소</button>`);
  on('ac',()=>rankSheet());
- on('ad',async()=>{const b=$('ad');b.disabled=true;$('ae').textContent='';
-  try{const res=await fetch(lbUrl('/'+LB.col+'/'+q.id.split('/').pop()),{method:'DELETE',signal:AbortSignal.timeout(8000)});if(!res.ok)throw res.status;
-   try{const c=JSON.parse(localStorage.getItem('mole-rank4')||'null');if(c){c.a=c.a.filter(z=>z.id!==q.id);localStorage.setItem('mole-rank4',JSON.stringify(c))}}catch(x){}
+ on('ad',async()=>{const k=key||$('ak').value,e=$('ae'),b=$('ad');if(!k){e.textContent='비밀번호를 적어 주세요';return}b.disabled=true;e.textContent='';
+  try{const res=await lbSend(lbUrl(':commit'),{writes:[{update:{name:q.id.replace('/'+LB.col+'/','/del/'),fields:{key:{stringValue:k}}}},{delete:q.id}]});if(!res.ok)throw res.status;
+   try{localStorage.setItem('mole-key',k);const c=JSON.parse(localStorage.getItem('mole-rank4')||'null');if(c){c.a=c.a.filter(z=>z.id!==q.id);localStorage.setItem('mole-rank4',JSON.stringify(c))}}catch(x){}
    rankSheet()}
-  catch(x){b.disabled=false;$('ae').textContent=x===403?'Firebase 규칙에서 삭제가 막혀 있어요':'지우지 못했어요. 잠시 뒤 다시 해 주세요'}})}
+  catch(x){b.disabled=false;if(x===403){try{localStorage.removeItem('mole-key')}catch(y){}if(key){admSheet(q);$('ae').textContent='저장된 비밀번호가 맞지 않아요. 다시 적어 주세요';return}}e.textContent=x===403?'비밀번호가 맞지 않거나 규칙이 아직 바뀌지 않았어요':'지우지 못했어요. 잠시 뒤 다시 해 주세요'}})}
 async function rankSheet(mine){
  sheet(`<h2>순위 50위</h2>${MOVED()}<div class="rank" id="rk"><p>불러오는 중…</p></div><button class="big" id="go">새로 시작</button><button class="alt" id="home">처음 화면으로</button>`);
  on('go',()=>{run=newRun();enter()});on('home',titleSheet);
