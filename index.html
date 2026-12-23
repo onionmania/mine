@@ -488,7 +488,7 @@ async function install(){if(window!==top){sheet(`<h2>앱으로 설치</h2><p>지
 if('serviceWorker' in navigator&&window===top)navigator.serviceWorker.register('sw.js').catch(()=>{});
 function titleSheet(){mode='title';relayout();drill={s:'swing',t:drill.t,a:drill.a,l:REST,load:null,spin:0,fast:false};if(save.pending)return recordSheet();const r=save.run;
  const more=r&&r.stage>1;
- sheet(`<h1><img src="img/title.png" width="952" height="399" alt="두더지 광산"></h1>
+ sheet(`<h1><img src="img/title.webp" width="960" height="522" alt="두더지 광산"></h1>
  ${more?`<button class="big" id="cont">${r.stage}일차 이어하기</button><button class="alt" id="go">새로 시작</button>`:'<button class="big" id="go">게임 시작</button>'}
  <div class="mini"><button id="rank">순위</button><button id="dex">내 보물</button><button id="prac">연습</button>${canInstall()?'<button id="app">앱 설치</button>':''}</div><p id="vis" class="vis">${visText()}</p>`,'menu');
  clearBehind();
