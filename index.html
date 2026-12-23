@@ -499,8 +499,8 @@ function clearBehind(){const g=$('game').getBoundingClientRect(),R=[...document.
 function dexSheet(){sheet(`<h2>내 보물</h2><ul class="dex">${DEX.filter(k=>!shut.includes(k)).map(k=>`<li class="${save.dex[k]?'':'no'}"><canvas width="88" height="88" data-k="${k}"></canvas>${save.dex[k]?KIND[k].name+'<br>'+save.dex[k]+'개':'?'}</li>`).join('')}</ul><button class="big" id="home">처음 화면으로</button>`);paintDex();on('home',titleSheet)}
 const SHOP=[
  {id:'motor',n:()=>`힘센 모터 ${run.motor+1}단계`,d:'계속 20% 빨라져요',p:()=>1500+run.motor*1200,own:()=>run.motor>=6,buy:()=>run.motor++},
- {id:'laser',n:()=>'조준 레이저',d:'다음 날 길이 보여요',p:()=>900,own:()=>run.laser,buy:()=>run.laser=true},
- {id:'polish',n:()=>'돌 광택제',d:'다음 날 돌 값 8배',p:()=>700,own:()=>run.polish,buy:()=>run.polish=true}];
+ {id:'laser',n:()=>'조준 레이저',d:'다음 날 하루만 길이 보여요',p:()=>900,own:()=>run.laser,buy:()=>run.laser=true},
+ {id:'polish',n:()=>'돌 광택제',d:'다음 날 하루만 돌 값 8배',p:()=>700,own:()=>run.polish,buy:()=>run.polish=true}];
 function shopSheet(done,bonus){
  sheet(`<h2>${run.test?`연습 ${done}일차 끝`:`${done}일차 통과!`}</h2><p class="purse"><img src="img/coin.png" width="44" height="44" alt="내 지갑"><b>${won(run.wallet)}</b></p><div class="shop">${SHOP.map(s=>{const o=s.own();return`<button id="b-${s.id}" class="${o?'own':''}" ${o||run.wallet<s.p()?'disabled':''}><img src="img/shop-${s.id}.png" width="50" height="50" alt=""><span>${s.n()}</span><small>${s.d}</small><b>${o?'준비됨':`<img src="img/coin.png" width="18" height="18" alt="">${s.p().toLocaleString('ko-KR')}`}</b></button>`}).join('')}</div><button class="big" id="go">${run.stage}일차 시작 (${areaOf(run.stage).name})</button>`);
  SHOP.forEach(s=>on('b-'+s.id,()=>{if(s.own()||run.wallet<s.p())return;run.wallet-=s.p();s.buy();sfx.buy();keep();const y=$('panel').scrollTop;shopSheet(done,bonus);$('panel').scrollTop=y}));on('go',enter)}
