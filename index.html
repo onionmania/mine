@@ -55,6 +55,7 @@ button:disabled{opacity:.45;cursor:default}
 #panel.menu h1 img{display:block;width:100%;height:auto}
 .menu .big{font-size:25px;min-height:58px}
 .mini{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:7px;margin-top:14px}
+#panel .vis{margin:9px auto 0;width:max-content;padding:2px 12px;border-radius:99px;background:#2a1206b3;color:#ffe9c4;font-size:14px}.vis b{font-weight:400;color:#ffd34d}.vis:empty{display:none}
 .mini button{background:#fff3e0;box-shadow:0 3px 0 #2a1206aa;font-size:16px;padding:0 2px;white-space:nowrap}
 @media (orientation:landscape) and (max-height:520px){#panel.menu{max-width:440px}#panel.menu h1 img{height:68px;width:auto;margin:auto}.menu .big{min-height:44px;margin-top:4px;font-size:20px}.menu .alt{margin-top:7px}.mini{margin-top:9px}}
 #panel{word-break:keep-all}
@@ -181,6 +182,21 @@ async function lbPost(name,r){
  const int=v=>({integerValue:String(Math.round(v))});
  const res=await lbSend(lbUrl('/'+LB.col),{fields:{name:{stringValue:name},day:int(r.day),money:int(r.money),score:int(r.day*1e7+Math.min(r.money,9999999)),at:int(Date.now())}});
  if(!res.ok)throw new Error(res.status);return(await res.json()).name}
+// 접속자수: 한 기기를 하루에 한 번만 센다. 배포 주소에서만 세고, 다른 곳에서는 읽기만 한다
+const VIS=k=>'/visits/mole_'+k;let vis=null;
+const visText=()=>vis?`Today <b>${vis.d.toLocaleString('ko-KR')}</b> · Total <b>${vis.t.toLocaleString('ko-KR')}</b>`:'';
+async function visit(){const day=new Date(Date.now()+9*36e5).toISOString().slice(0,10).replace(/-/g,''),paint=()=>{const e=document.getElementById('vis');if(e)e.innerHTML=visText()};
+ try{const o=JSON.parse(localStorage.getItem('mole-visit')||'null');if(o&&o.day===day&&o.t>0)vis={t:+o.t,d:+o.d}}catch(e){}
+ const counted=!!vis;
+ try{
+  if(!counted&&location.hostname==='onionmania.github.io'){
+   const res=await lbSend(lbUrl(':commit'),{writes:['total','d'+day].map(k=>({transform:{document:`projects/${LB.pid}/databases/(default)/documents${VIS(k)}`,fieldTransforms:[{fieldPath:'n',increment:{integerValue:'1'}}]}}))});
+   if(!res.ok)return;const w=(await res.json()).writeResults.map(x=>+x.transformResults[0].integerValue);vis={t:w[0],d:w[1]};
+   try{localStorage.setItem('mole-visit',JSON.stringify({day,...vis}))}catch(e){}
+  }else{const get=async k=>{const r=await fetch(lbUrl(VIS(k)),{signal:AbortSignal.timeout(8000)});if(!r.ok)throw 0;return+(await r.json()).fields.n.integerValue};
+   const[t,d]=await Promise.all([get('total'),get('d'+day)]);vis={t,d}}
+ }catch(e){}
+ paint()}
 async function lbTop(){
  const res=await lbSend(lbUrl(':runQuery'),{structuredQuery:{from:[{collectionId:LB.col}],orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}],limit:100}});
  if(!res.ok)throw new Error(res.status);
@@ -468,12 +484,12 @@ function titleSheet(){mode='title';relayout();drill={s:'swing',t:drill.t,a:drill
  const more=r&&r.stage>1;
  sheet(`<h1><img src="img/title.png" width="952" height="399" alt="두더지 광산"></h1>
  ${more?`<button class="big" id="cont">${r.stage}일차 이어하기</button><button class="alt" id="go">새로 시작</button>`:'<button class="big" id="go">게임 시작</button>'}
- <div class="mini"><button id="rank">순위</button><button id="dex">내 보물</button><button id="prac">연습</button>${canInstall()?'<button id="app">앱 설치</button>':''}</div>`,'menu');
+ <div class="mini"><button id="rank">순위</button><button id="dex">내 보물</button><button id="prac">연습</button>${canInstall()?'<button id="app">앱 설치</button>':''}</div><p id="vis" class="vis">${visText()}</p>`,'menu');
  clearBehind();
  if(canInstall())on('app',install);
  on('rank',()=>rankSheet());on('dex',dexSheet);on('prac',practiceSheet);on('go',()=>{run=newRun();enter()});on('cont',()=>{run={...newRun(),...r};enter()})}
 // 메뉴 뒤에 반쯤 가려지는 보물은 치운다
-function clearBehind(){const g=$('game').getBoundingClientRect(),R=[...document.querySelectorAll('#panel h1,#panel button')].map(e=>e.getBoundingClientRect());
+function clearBehind(){const g=$('game').getBoundingClientRect(),R=[...document.querySelectorAll('#panel h1,#panel button,#vis')].map(e=>e.getBoundingClientRect());
  items=items.filter(q=>{const x=g.left+q.x*S,y=g.top+q.y*S,m=(q.r+7)*S;return y+m<g.bottom&&!R.some(b=>x>b.left-m&&x<b.right+m&&y>b.top-m&&y<b.bottom+m)})}
 // 지금까지 모은 보물
 function dexSheet(){sheet(`<h2>내 보물</h2><ul class="dex">${DEX.filter(k=>!shut.includes(k)).map(k=>`<li class="${save.dex[k]?'':'no'}"><canvas width="88" height="88" data-k="${k}"></canvas>${save.dex[k]?KIND[k].name+'<br>'+save.dex[k]+'개':'?'}</li>`).join('')}</ul><button class="big" id="home">처음 화면으로</button>`);paintDex();on('home',titleSheet)}
@@ -527,7 +543,7 @@ function resize(){const b=$('game').getBoundingClientRect();if(!b.width||!b.heig
  $('game').style.setProperty('--ground',(GY+14)*S+'px');paintBg();if(mode==='title'&&$('panel').className==='menu')clearBehind()}
 new ResizeObserver(resize).observe($('game'));
 
-titleSheet();loadArt();
+titleSheet();loadArt();visit();
 document.fonts&&document.fonts.load('17px GGTitle','가').then(()=>items.forEach(q=>q.img=null)).catch(()=>{});
 let last=performance.now();
 function frame(t){const dt=Math.min(.05,(t-last)/1000);last=t;step(dt/2);step(dt/2);draw();requestAnimationFrame(frame)}
