@@ -311,8 +311,8 @@ function explode(q){
   carve([[b.x,b.y,R*.78]],.2);
   for(const z of items)if(!z.gone&&z!==b&&z.k!=='lava'&&Math.hypot(z.x-b.x,z.y-b.y)<R+z.r*.4){if(z.k==='tnt')list.push(z);else z.gone=true}}
  items=items.filter(z=>!z.gone);sfx.boom(big);shake=8+big*6;combo=0;sad=1.4;pop(q.x,q.y,['펑!','쾅!','콰과광!'][big],'#ffd24a',30+big*8)}
-// 돌·전갈·용암·다이너마이트·빈손은 실패. 얼음을 처음 깨는 한 번은 성공률에 넣지 않는다
-function land(){const q=drill.load;if(!drill.half){tries++;if(q&&!JUNK.includes(q.k))hits++}drill.load=null;drill.l=REST;drill.s='swing';drill.hot=false;
+// 전갈·용암·다이너마이트·빈손은 실패. 돌은 광택제가 있으면 성공, 없으면 실패. 얼음을 처음 깨는 한 번은 성공률에 넣지 않는다
+function land(){const q=drill.load;if(!drill.half){tries++;if(q&&(q.k==='stone'?run.polish:!JUNK.includes(q.k)))hits++}drill.load=null;drill.l=REST;drill.s='swing';drill.hot=false;
  if(!q){combo=0}else{
   save.dex[q.k]=(save.dex[q.k]||0)+1;const y=GY+34;
   if(q.k==='stone'){combo=0;gain(q.v);pop(W/2,y,(run.polish?'반짝 돌 +':'돌… +')+won(q.v),'#fff');if(!run.polish)sad=1}
@@ -325,7 +325,7 @@ function land(){const q=drill.load;if(!drill.half){tries++;if(q&&!JUNK.includes(
   else{combo++;const b=Math.min(5,combo-1)*.1,v=Math.round(q.v*(1+b));gain(v);
    pop(W/2,y,`${KIND[q.k].name} +${won(v)}`,'#ffe27a',q.v>=200?32:25);if(b)pop(W/2,y+24,`${combo}번 연속! 보너스 ${Math.round(b*100)}%`,'#fff',17);sfx.cash(q.v>=200);cheer=q.v>=200?1.6:.7}}
  if(!goalSaid&&earned>=target){goalSaid=true;sfx.win();pop(W/2,GY+92,'목표 달성!','#a8ffbf',36,2)}
- hud();if(left<=0||!items.some(z=>!JUNK.includes(z.k)))endStage()}
+ hud();if(left<=0||!items.some(z=>z.k==='stone'||!JUNK.includes(z.k)))endStage()} // 돌까지 다 캐야 일찍 끝난다
 function gain(v){earned+=v;run.wallet+=v}
 function step(dt){
  drillSound();
