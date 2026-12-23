@@ -1,8 +1,0 @@
-<!DOCTYPE html><meta charset="utf-8"><meta name="robots" content="noindex"><title>옛 순위 복사</title><button id="b">옛 순위 복사</button><p id="o">대기</p><script>
-// 옛 프로젝트의 순위를 같은 문서 이름으로 새 프로젝트에 복사한다. 이름이 같으면 두 번 만들어지지 않는다
-const U=p=>`https://firestore.googleapis.com/v1/projects/${p}/databases/(default)/documents/scores_mole`,A='AIzaSyBI1lOBfZCWs6k231fnFH7CqGNGbpei7fM',B='AIzaSyBPP49eqRz16Iix8azzoH3mW0OQfwdyUOk';
-const all=async(p,k)=>{let a=[],t='';do{const r=await fetch(`${U(p)}?pageSize=300&key=${k}${t&&'&pageToken='+t}`);if(!r.ok)throw r.status;const j=await r.json();a=a.concat(j.documents||[]);t=j.nextPageToken||''}while(t);return a};
-b.onclick=async()=>{b.disabled=true;try{const old=await all('tycoon-85007',A);let ok=0,dup=0,bad=[];for(const d of old){const id=d.name.split('/').pop(),r=await fetch(`${U('mole-mine')}?documentId=${id}&key=${B}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fields:d.fields})});r.ok?ok++:r.status===409?dup++:bad.push(id+':'+r.status)}
- const now=new Map((await all('mole-mine',B)).map(d=>[d.name.split('/').pop(),d.fields])),same=old.filter(d=>{const f=now.get(d.name.split('/').pop());return f&&Object.keys(d.fields).every(k=>JSON.stringify(f[k])===JSON.stringify(d.fields[k]))}).length;
- o.textContent=`끝: 옛 기록 ${old.length}, 새로 복사 ${ok}, 이미 있음 ${dup}, 실패 ${bad.length} ${bad.slice(0,5)}, 내용 일치 ${same}, 새 순위 전체 ${now.size}`}catch(e){o.textContent='끝: 오류 '+e}}
-</script>
