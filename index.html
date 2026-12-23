@@ -54,7 +54,6 @@ button:disabled{opacity:.45;cursor:default}
 #panel{background:var(--paper);width:100%;max-width:560px;max-height:100%;overflow:auto;border-radius:20px;padding:18px 18px 20px;box-shadow:0 6px 0 #0005}
 #panel h1,#panel h2{margin:0;font-weight:400;font-size:34px;line-height:1.1}
 #panel h2{font-size:29px}
-#ak{display:block;width:100%;margin-top:6px;font:inherit;font-size:20px;padding:11px 14px;border:2px solid #d9c6b2;border-radius:12px;background:#fff;color:inherit}
 #ae{color:#b3261e;min-height:1.4em}
 #panel button{transition:opacity .2s}#panel.wait button{opacity:.4}
 /* 처음 화면: 흰 판 없이 땅 위에 제목 그림과 버튼만 */
@@ -212,9 +211,9 @@ async function visit(){const day=new Date(Date.now()+9*36e5).toISOString().slice
    const[t,d]=await Promise.all([get('total'),get('d'+day)]);vis={t,d}}
  }catch(e){}
  paint()}
-// 순위를 한 번 열면 최대 50회 읽는다. 같은 기기에서는 10분 동안 받아 둔 것을 다시 보여 준다 (fresh: 방금 내 기록을 올렸을 때)
+// 순위를 한 번 열면 최대 50회 읽는다. 같은 기기에서는 5분 동안 받아 둔 것을 다시 보여 준다 (fresh: 방금 내 기록을 올렸을 때)
 async function lbTop(fresh){let old=null;try{old=JSON.parse(localStorage.getItem('mole-rank4')||'null')}catch(e){}
- if(!fresh&&old&&Array.isArray(old.a)&&Date.now()-old.at<6e5)return old.a;
+ if(!fresh&&old&&Array.isArray(old.a)&&Date.now()-old.at<3e5)return old.a;
  const a=await lbFetch();try{localStorage.setItem('mole-rank4',JSON.stringify({at:Date.now(),a}))}catch(e){}return a}
 async function lbFetch(){
  const res=await lbSend(lbUrl(':runQuery'),{structuredQuery:{from:[{collectionId:LB.col}],orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}],limit:50}});
@@ -363,7 +362,7 @@ function step(dt){
 
 /* ---------- 그림 파일: 없거나 아직 안 불러왔으면 코드 그림으로 대신한다 ---------- */
 const IMG={};
-const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','head-drill','head-claw','rig','mole-crank.webp','rig-cheer','rig-sad','chain','shop-motor','motor1.webp','motor2.webp','motor3.webp','motor4.webp','motor5.webp','motor6.webp','tnt0','tnt1','tnt2','sky1.jpg','sky2.jpg','sky3.jpg','sky4.jpg','sky5.jpg','soil1.jpg','soil2.jpg','soil3.jpg','soil4.jpg','soil5.jpg',
+const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','head-drill','head-claw','rig-wide.webp','mole-crank.webp','mole-cheer.webp','mole-sad.webp','chain','shop-motor','motor1.webp','motor2.webp','motor3.webp','motor4.webp','motor5.webp','motor6.webp','tnt0','tnt1','tnt2','sky1.jpg','sky2.jpg','sky3.jpg','sky4.jpg','sky5.jpg','soil1.jpg','soil2.jpg','soil3.jpg','soil4.jpg','soil5.jpg',
  'potato','worm','mask','scorpion','tusk','ice','ice2','ruby','egg','magma1.webp','magma2.webp','magma3.webp','magma4.webp','magma5.webp','magma6.webp','star','alien'];
 // 하늘과 땅속 그림이 둘 다 위 목록에 있는 지역만 열린다. 예) sky4.jpg 와 soil4.jpg 를 넣으면 화산 지대가 열린다
 const OPEN=AREAS.map((_,i)=>i).filter(i=>FILES.includes(`sky${i+1}.jpg`)&&FILES.includes(`soil${i+1}.jpg`));
@@ -477,9 +476,11 @@ function bore(end=drill.l){const o=O(),sn=Math.sin(drill.a),cs=Math.cos(drill.a)
 function ell(x,y,a,b,col,rot=0){c.fillStyle=col;c.beginPath();c.ellipse(x,y,a,b,rot,0,TAU);c.fill()}
 // 권양기: 그림(920×770) 안에서 도르래 중심은 (465,451). 게임에서는 0.228배로, 도르래를 드릴의 축에 맞춘다
 const RF=.228,RX=465,RY=451;
-function rigPart(x,y,w,h,R=IMG.rig){const k=R.width/920,o=O();c.drawImage(R,x*k,y*k,w*k,h*k,o.x+(x-RX)*RF,o.y+(y-RY)*RF,w*RF,h*RF)}
+// 발판을 양옆으로 넓힌 만큼(EX) 그림의 왼쪽 끝이 -EX에서 시작한다
+const EX=109.5;
+function rigPart(x,y,w,h,R=IMG['rig-wide']){const k=R.width/(920+EX*2),o=O();c.drawImage(R,(x+EX)*k,y*k,w*k,h*k,o.x+(x-RX)*RF,o.y+(y-RY)*RF,w*RF,h*RF)}
 const heavy=()=>drill.s==='up'&&!!drill.load; // 무엇이든 끌어올리는 동안은 힘쓰는 자세
-function rig(){const o=O();if(IMG.rig){c.imageSmoothingQuality='high';const pose=!heavy()&&(cheer>0?IMG['rig-cheer']:sad>0?IMG['rig-sad']:null);rigPart(0,0,920,770,pose||IMG.rig);engine();if(!pose)mole();return}
+function rig(){const o=O();if(IMG['rig-wide']){c.imageSmoothingQuality='high';const pose=!heavy()&&(cheer>0?IMG['mole-cheer']:sad>0?IMG['mole-sad']:null);rigPart(-EX,0,920+EX*2,770);engine();if(pose){const m=1/.8217;c.drawImage(pose,o.x+(420*m-RX)*RF,o.y-RY*RF,pose.width*m*RF,pose.height*m*RF)}else mole();return}
  c.strokeStyle='#8a552b';c.lineWidth=9;c.lineCap='round';c.beginPath();c.moveTo(o.x-95,GY);c.lineTo(o.x-55,o.y-60);c.lineTo(o.x+55,o.y-60);c.lineTo(o.x+95,GY);c.moveTo(o.x-70,o.y-12);c.lineTo(o.x+70,o.y-12);c.stroke()}
 // 손잡이를 돌리는 두더지. 그림 한 장에 네 동작씩 두 줄(편한 표정, 힘쓰는 표정)이 있다. 손잡이는 주먹 자리에 맞춰 그린다
 // GRIP: 동작마다 먼 주먹과 가까운 주먹의 자리 (두 발 가운데 바닥이 원점, 그림 픽셀)
@@ -491,7 +492,7 @@ function mole(){const m=IMG['mole-crank'],o=O();if(!m)return;const X=x=>o.x+(x-R
  ell(hx,hy,3.6,3.9,'#1f1512');ell(hx,hy,2.5,2.8,'#7d7670');
  const u=MF*RF,shake=row&&!calm?Math.sin(clock*40)*.35:0;c.imageSmoothingQuality='high';c.drawImage(m,n*w,row*h,w,h,X(FX)-190*u+shake,Y(FY)-338*u,330*u,344*u)}
 // 도르래를 쇠사슬 위에 한 번 더 그려서 사슬이 도르래에서 나오게 한다
-function pulley(){const o=O();if(!IMG.rig)return ell(o.x,o.y,7,7,'#2b3238');
+function pulley(){const o=O();if(!IMG['rig-wide'])return ell(o.x,o.y,7,7,'#2b3238');
  const X=x=>o.x+(x-RX)*RF,Y=y=>o.y+(y-RY)*RF;c.save();c.beginPath();c.ellipse(o.x,o.y,61*RF,65*RF,0,0,TAU);c.clip();rigPart(401,383,130,136);
  // 바퀴살: 비스듬히 보이는 바퀴라 납작한 타원을 따라 돈다. 사슬이 풀리면 앞으로, 감기면 거꾸로
  const cx=X(476),cy=Y(454.7),rx=38.7*RF,ry=47*RF,a=drill.l*.04;ell(cx,cy,rx,ry,'#2a2321');c.beginPath();c.ellipse(cx,cy,rx,ry,0,0,TAU);c.clip();
@@ -501,13 +502,13 @@ function pulley(){const o=O();if(!IMG.rig)return ell(o.x,o.y,7,7,'#2b3238');
  c.beginPath();c.rect(X(464),Y(375),31*RF,77*RF);c.ellipse(X(479.5),Y(452),15.5*RF,16.5*RF,0,0,TAU);c.clip();rigPart(464,375,31,94);c.restore()}
 // 모터: 단계가 오를수록 발판 위의 기계가 바뀐다 (단계별 그림 motor1~6이 없으면 상점 그림을 점점 크게)
 function engine(){const n=Math.min(6,run?run.motor:0);if(!n||mode==='title')return;const own=IMG['motor'+n],m=own||IMG['shop-motor'];if(!m)return;
- const o=O(),w=(own?m.width/215*165:112+n*9)*RF,h=w*m.height/m.width,on=drill.s==='up'&&!calm,x=o.x+(160-RX)*RF,y=o.y+(286-RY)*RF;
+ const o=O(),w=(own?m.width/215*268:150+n*12)*RF,h=w*m.height/m.width,on=drill.s==='up'&&!calm,x=o.x+(120-RX)*RF,y=o.y+(291-RY)*RF;
  c.drawImage(m,x-w/2+(on?Math.sin(clock*70)*.5:0),y-h+(on?Math.sin(clock*90)*.4:0),w,h)}
 // 두더지의 기분: 무거우면 땀, 좋으면 반짝임
 function mood(){const o=O(),x=o.x+(708-RX)*RF,y=o.y+(70-RY)*RF;
  if(heavy()){if(!calm)for(const i of[0,1,2]){const t=(clock*1.5+i/3)%1,d=i===1?-1:1;c.globalAlpha=1-t;ell(x+d*(17+t*13),y+6-Math.sin(t*2.6)*9+i*3,2,2.9,'#3fb4f5')}c.globalAlpha=1}
  else if(cheer>0)for(const i of[0,1,2]){const a=clock*5+i*2.1,z=3+Math.sin(a*2)*1.5,px=x+Math.cos(a*.6+i*2)*24,py=y-4+Math.sin(i*2.6)*9;c.fillStyle='#fff3a0';c.beginPath();for(let j=0;j<8;j++){const t=j*TAU/8,r=j%2?z*.35:z*1.6;c.lineTo(px+Math.cos(t)*r,py+Math.sin(t)*r)}c.fill()}
- else if(sad>0&&!IMG['rig-sad']){c.fillStyle='#fff';c.font='16px sans-serif';c.textAlign='center';c.fillText('…',x,y-6)}}
+ else if(sad>0&&!IMG['mole-sad']){c.fillStyle='#fff';c.font='16px sans-serif';c.textAlign='center';c.fillText('…',x,y-6)}}
 // 쇠사슬: 한 마디 그림을 드릴 쪽부터 도르래까지 이어 붙인다. 그래서 사슬이 드릴과 함께 풀려 나간다
 function chain(len){const T=IMG.chain,w=10.25,h=17.5;if(!T){c.strokeStyle='#8b8f93';c.lineWidth=4;c.beginPath();c.moveTo(0,0);c.lineTo(0,len);c.stroke();return}
  for(let y=len;y>0;y-=h){const top=y-h,cut=Math.max(0,-top),k=T.height/h;c.drawImage(T,0,cut*k,T.width,(h-cut)*k,-w/2,top+cut,w,h-cut+.3)}}
@@ -597,18 +598,16 @@ function recordSheet(){const r=save.pending;
  on('home',()=>{save.pending=null;store();titleSheet()})}
 // 순위를 새 저장소로 옮긴 안내. 2026년 12월 24일 오후 2시까지만 보인다
 const MOVED=()=>Date.now()<Date.parse('2026-12-24T14:00:00+09:00')?'<p class="moved">데이터베이스 용량 문제로 순위를 새 저장소로 옮겼어요. 기존 기록도 모두 그대로 있어요.</p>':'';
-// 관리자용: 순위표에서 한 기록의 일시를 7번 연속 누르면 지우기 창이 열린다.
-// 비밀번호는 여기 없다. 서버 규칙이 admin/key 문서의 값과 맞는지 확인하고, 맞을 때만 지워진다
+// 숨은 메뉴: 순위표에서 한 기록의 일시를 7번 연속 누르면 지우기 창이 열린다
 let admId='',admN=0,admT=0;
 function admTap(q){const t=Date.now();if(admId!==q.id||t-admT>700)admN=0;admId=q.id;admT=t;if(++admN<7)return;admN=0;admSheet(q)}
-function admSheet(q){let key='';try{key=localStorage.getItem('mole-key')||''}catch(e){}
- sheet(`<h2>이 기록을 지울까요?</h2><p>${esc(q.name)} · ${q.day}일 · ${won(q.money)}</p>${key?'':'<label class="nm">관리자 비밀번호<input id="ak" type="password" autocomplete="off"></label>'}<p class="err" id="ae"></p><button class="big" id="ad">지우기</button><button class="alt" id="ac">취소</button>`);
+function admSheet(q){sheet(`<h2>이 기록을 지울까요?</h2><p>${esc(q.name)} · ${q.day}일 · ${won(q.money)}</p><p class="err" id="ae"></p><button class="big" id="ad">지우기</button><button class="alt" id="ac">취소</button>`);
  on('ac',()=>rankSheet());
- on('ad',async()=>{const k=key||$('ak').value,e=$('ae'),b=$('ad');if(!k){e.textContent='비밀번호를 적어 주세요';return}b.disabled=true;e.textContent='';
-  try{const res=await lbSend(lbUrl(':commit'),{writes:[{update:{name:q.id.replace('/'+LB.col+'/','/del/'),fields:{key:{stringValue:k}}}},{delete:q.id}]});if(!res.ok)throw res.status;
-   try{localStorage.setItem('mole-key',k);const c=JSON.parse(localStorage.getItem('mole-rank4')||'null');if(c){c.a=c.a.filter(z=>z.id!==q.id);localStorage.setItem('mole-rank4',JSON.stringify(c))}}catch(x){}
+ on('ad',async()=>{const b=$('ad');b.disabled=true;$('ae').textContent='';
+  try{const res=await fetch(lbUrl('/'+LB.col+'/'+q.id.split('/').pop()),{method:'DELETE',signal:AbortSignal.timeout(8000)});if(!res.ok)throw res.status;
+   try{const c=JSON.parse(localStorage.getItem('mole-rank4')||'null');if(c){c.a=c.a.filter(z=>z.id!==q.id);localStorage.setItem('mole-rank4',JSON.stringify(c))}}catch(x){}
    rankSheet()}
-  catch(x){b.disabled=false;if(x===403){try{localStorage.removeItem('mole-key')}catch(y){}if(key){admSheet(q);$('ae').textContent='저장된 비밀번호가 맞지 않아요. 다시 적어 주세요';return}}e.textContent=x===403?'비밀번호가 맞지 않거나 규칙이 아직 바뀌지 않았어요':'지우지 못했어요. 잠시 뒤 다시 해 주세요'}})}
+  catch(x){b.disabled=false;$('ae').textContent=x===403?'Firebase 규칙에서 삭제가 막혀 있어요':'지우지 못했어요. 잠시 뒤 다시 해 주세요'}})}
 async function rankSheet(mine){
  sheet(`<h2>순위 50위</h2>${MOVED()}<div class="rank" id="rk"><p>불러오는 중…</p></div><button class="big" id="go">새로 시작</button><button class="alt" id="home">처음 화면으로</button>`);
  on('go',()=>{run=newRun();enter()});on('home',titleSheet);

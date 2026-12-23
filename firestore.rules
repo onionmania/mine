@@ -21,16 +21,7 @@ service cloud.firestore {
       allow read: if true;
       allow create: if okMole();
       allow update: if false;
-      // 삭제는 관리자 비밀번호를 함께 보낸 경우에만
-      allow delete: if getAfter(/databases/$(database)/documents/del/$(id)).data.key
-                    == get(/databases/$(database)/documents/admin/key).data.value;
-    }
-
-    // ---------- 관리자 삭제 요청 (아무도 읽을 수 없음) ----------
-    match /del/{id} {
-      allow read, delete: if false;
-      allow create, update: if request.resource.data.keys().hasOnly(['key'])
-                    && request.resource.data.key == get(/databases/$(database)/documents/admin/key).data.value;
+      allow delete: if true;
     }
 
     // ---------- 방문자 수 ----------
