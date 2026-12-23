@@ -179,7 +179,7 @@ const sfx={catch:()=>tone(330,.09,'square',.05),stone:()=>tone(120,.16,'square',
  tick:()=>tone(900,.05,'square',.04),win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,'triangle',.12,i*.12)),lose:()=>[392,330,262].forEach((f,i)=>tone(f,.28,'triangle',.11,i*.2)),buy:()=>tone(700,.12,'triangle',.1,0,1100)};
 
 /* ---------- 순위 게시판 (Firebase Firestore, 붕어빵 타이쿤과 같은 프로젝트) ---------- */
-const LB={pid:'tycoon-85007',key:'AIzaSyBI1lOBfZCWs6k231fnFH7CqGNGbpei7fM',col:'scores_mole'};
+const LB={pid:'mole-mine',key:'AIzaSyBPP49eqRz16Iix8azzoH3mW0OQfwdyUOk',col:'scores_mole'};
 const lbUrl=p=>`https://firestore.googleapis.com/v1/projects/${LB.pid}/databases/(default)/documents${p}?key=${LB.key}`;
 const LBBADW=['시발','씨발','씹','병신','븅신','좆','존나','졸라게','지랄','새끼','개새','느금','니미','니애미','애미','애비','엿먹','창녀','걸레','섹스','야동','포르노','자위','한남','김치녀','맘충','일베','뒤져','뒈져','죽어','죽여','자살','살인','강간','나치','히틀러','마약','ㅅㅂ','ㅆㅂ','ㅂㅅ','ㅄ','ㅈㄹ','ㄷㅊ','ㅈㄴ','ㅅㅍ','fuck','shit','bitch','dick','pussy','cunt','nigger','nigga','porn','sex','rape','nazi','hitler','asshole','whore','slut','fxxk'];
 const lbNorm2=v=>String(v||'').toLowerCase().replace(/[^가-힣ㄱ-ㅎa-z]/g,'').replace(/(.)\1+/g,'$1');
@@ -198,21 +198,21 @@ async function lbPost(name,r){
 const VIS=k=>'/visits/mole_'+k;let vis=null;
 const visText=()=>vis?`Today <b>${vis.d.toLocaleString('ko-KR')}</b> · Total <b>${vis.t.toLocaleString('ko-KR')}</b>`:'';
 async function visit(){const day=new Date(Date.now()+9*36e5).toISOString().slice(0,10).replace(/-/g,''),paint=()=>{const e=document.getElementById('vis');if(e)e.innerHTML=visText()};
- try{const o=JSON.parse(localStorage.getItem('mole-visit')||'null');if(o&&o.day===day&&o.t>0)vis={t:+o.t,d:+o.d}}catch(e){}
+ try{const o=JSON.parse(localStorage.getItem('mole-visit2')||'null');if(o&&o.day===day&&o.t>0)vis={t:+o.t,d:+o.d}}catch(e){}
  const counted=!!vis;
  try{
   if(!counted&&location.hostname==='onionmania.github.io'){
    const res=await lbSend(lbUrl(':commit'),{writes:['total','d'+day].map(k=>({transform:{document:`projects/${LB.pid}/databases/(default)/documents${VIS(k)}`,fieldTransforms:[{fieldPath:'n',increment:{integerValue:'1'}}]}}))});
    if(!res.ok)return;const w=(await res.json()).writeResults.map(x=>+x.transformResults[0].integerValue);vis={t:w[0],d:w[1]};
-   try{localStorage.setItem('mole-visit',JSON.stringify({day,...vis}))}catch(e){}
+   try{localStorage.setItem('mole-visit2',JSON.stringify({day,...vis}))}catch(e){}
   }else{const get=async k=>{const r=await fetch(lbUrl(VIS(k)),{signal:AbortSignal.timeout(8000)});if(!r.ok)throw 0;return+(await r.json()).fields.n.integerValue};
    const[t,d]=await Promise.all([get('total'),get('d'+day)]);vis={t,d}}
  }catch(e){}
  paint()}
 // 순위를 한 번 열면 최대 100회 읽는다. 같은 기기에서는 5분 동안 받아 둔 것을 다시 보여 준다 (fresh: 방금 내 기록을 올렸을 때)
-async function lbTop(fresh){let old=null;try{old=JSON.parse(localStorage.getItem('mole-rank')||'null')}catch(e){}
+async function lbTop(fresh){let old=null;try{old=JSON.parse(localStorage.getItem('mole-rank2')||'null')}catch(e){}
  if(!fresh&&old&&Array.isArray(old.a)&&Date.now()-old.at<3e5)return old.a;
- const a=await lbFetch();try{localStorage.setItem('mole-rank',JSON.stringify({at:Date.now(),a}))}catch(e){}return a}
+ const a=await lbFetch();try{localStorage.setItem('mole-rank2',JSON.stringify({at:Date.now(),a}))}catch(e){}return a}
 async function lbFetch(){
  const res=await lbSend(lbUrl(':runQuery'),{structuredQuery:{from:[{collectionId:LB.col}],orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}],limit:100}});
  if(!res.ok)throw new Error(res.status);
