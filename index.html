@@ -28,7 +28,7 @@ button:disabled{opacity:.45;cursor:default}
 #hud button{pointer-events:auto;min-height:0;display:grid;place-items:center}
 #hud svg{width:20px;height:20px;fill:#fff3d2;filter:drop-shadow(0 1px 1px #3a1d0e)}
 .chip{display:grid;align-content:center;text-align:center;font-size:16px;line-height:1.1}
-.chip small{font-size:10.5px;display:block;color:#ffe1a8}
+.chip small{font-size:10.5px;display:block;color:#ffe1a8}#shots small{font-size:13.5px}
 #time{font-size:26px;line-height:1;display:grid;place-items:center}
 #time.low{color:#ff7a5c}
 #hud #goal{background-image:url(img/sign-wide.webp);padding:6px 13px 5px;display:grid;align-content:center;gap:2px;line-height:1}
@@ -46,7 +46,7 @@ button:disabled{opacity:.45;cursor:default}
  <div class="chip"><span id="st">1일차</span><small id="area">초원 언덕</small></div>
  <div id="time">60</div>
  <div id="goal"><div id="money"><img src="img/coin.png" width="16" height="16" alt=""><b id="gt">0원</b></div><div id="bar"><div id="fill"></div><span>목표 <span id="tg">0원</span></span></div></div>
- <div class="chip" id="shots"><span id="sh">0번</span><small id="rate">성공 –</small></div>
+ <div class="chip" id="shots"><span id="sh">0/0</span><small id="rate">–</small></div>
  <button id="pause" aria-label="잠시 멈춤"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
 </div>
 <style>
@@ -86,10 +86,11 @@ button:disabled{opacity:.45;cursor:default}
 .two button,.days button{background:#eee3d8;padding:6px;line-height:1.25}.days small{display:block;font-size:14px}
 #msg{margin:6px 0 0!important;min-height:1.4em;font-size:15px}
 .rank{margin-top:8px;max-height:52vh;overflow:auto}.rank p{margin:10px 0}
-.rank table{width:100%;border-collapse:separate;border-spacing:0 4px;font-size:16px;line-height:1.15}
-.rank th{position:sticky;top:0;background:#fff;font-weight:400;font-size:13px;padding:3px 4px;z-index:1}
-.rank td{background:#f4ece4;padding:7px 4px;text-align:center;white-space:nowrap}
-.rank td:first-child{border-radius:10px 0 0 10px;width:34px;font-size:18px}.rank td:last-child{border-radius:0 10px 10px 0}
+.rank table{width:100%;border-collapse:separate;border-spacing:0 4px;font-size:15px;line-height:1.15}
+.rank .p{font-size:14px}
+.rank th{position:sticky;top:0;background:#fff;font-weight:400;font-size:12px;padding:3px 2px;z-index:1;white-space:nowrap}
+.rank td{background:#f4ece4;padding:7px 3px;text-align:center;white-space:nowrap}
+.rank td:first-child{border-radius:10px 0 0 10px;width:30px;font-size:17px}.rank td:last-child{border-radius:0 10px 10px 0}
 .rank .m{font-size:25px;line-height:1}.rank .w{font-size:12px;line-height:1.2}.rank .r{text-align:right}
 .rank .me td{background:#ffe7a3}
 .new{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
@@ -189,7 +190,9 @@ const lbSend=(url,body)=>fetch(url,{method:'POST',headers:{'Content-Type':'appli
 // score 하나로 줄을 세운다: 통과한 날이 먼저, 같으면 캔 금액
 async function lbPost(name,r){
  const int=v=>({integerValue:String(Math.round(v))});
- const res=await lbSend(lbUrl('/'+LB.col),{fields:{name:{stringValue:name},day:int(r.day),money:int(r.money),score:int(r.day*1e7+Math.min(r.money,9999999)),at:int(Date.now())}});
+ const fields={name:{stringValue:name},day:int(r.day),money:int(r.money),score:int(r.day*1e7+Math.min(r.money,9999999)),at:int(Date.now())},send=f=>lbSend(lbUrl('/'+LB.col),{fields:f});
+ let res=r.tries?await send({...fields,hits:int(r.hits),tries:int(r.tries)}):await send(fields);
+ if(res.status===403&&r.tries)res=await send(fields); // 새 항목을 받지 않는 예전 보안 규칙이면 성공률 없이 올린다
  if(!res.ok)throw new Error(res.status);return(await res.json()).name}
 // 접속자수: 한 기기를 하루에 한 번만 센다. 배포 주소에서만 세고, 다른 곳에서는 읽기만 한다
 const VIS=k=>'/visits/mole_'+k;let vis=null;
@@ -209,19 +212,19 @@ async function visit(){const day=new Date(Date.now()+9*36e5).toISOString().slice
 async function lbTop(){
  const res=await lbSend(lbUrl(':runQuery'),{structuredQuery:{from:[{collectionId:LB.col}],orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}],limit:100}});
  if(!res.ok)throw new Error(res.status);
- return(await res.json()).filter(x=>x.document).map(x=>{const f=x.document.fields||{},n=k=>+(f[k]&&f[k].integerValue||0);return{id:x.document.name,name:f.name&&f.name.stringValue||'?',day:n('day'),money:n('money'),at:n('at')}})}
+ return(await res.json()).filter(x=>x.document).map(x=>{const f=x.document.fields||{},n=k=>+(f[k]&&f[k].integerValue||0);return{id:x.document.name,name:f.name&&f.name.stringValue||'?',day:n('day'),money:n('money'),at:n('at'),hits:n('hits'),tries:n('tries')}})}
 
 /* ---------- 상태 ---------- */
 // 광산의 기본 크기와 구성은 어느 기기에서나 같다. 세로 화면에서는 어두운 여백이 없도록 간격만 화면에 맞춰 늘인다
 const BASE={hw:174,h:740},FIELD={...BASE};
 let W=380,H=720,S=1,D=1;const GY=228,PY=GY-72;
 let mode='title',run=null,items=[],parts=[],pops=[],earned=0,target=1,left=60,total=0,combo=0,shake=0,goalSaid=false;
-let shots=0,tries=0,hits=0; // 쏜 횟수, 결과가 나온 횟수, 좋은 것을 집은 횟수 (하루 단위)
 let drill={s:'swing',t:0,a:0,l:REST,load:null,spin:0,fast:false},crank=0,cheer=0,sad=0,clock=0,lastTick=99,bg=null,dig=null,dg=null,lay=[],dug=0;
 const O=()=>({x:W/2,y:PY+4}),half=()=>FIELD.hw,zone=n=>OPEN[Math.floor((n-1)/2)%OPEN.length],areaOf=n=>AREAS[zone(n)];
 
 function keep(){if(!run.test)save.run={...run};store()}
-function newRun(){return{stage:1,wallet:0,earnedAll:0,motor:0,laser:false,polish:0}}
+function newRun(){return{stage:1,wallet:0,earnedAll:0,motor:0,laser:false,polish:0,tries:0,hits:0}}
+const rate=r=>r.tries?Math.round(r.hits/r.tries*100)+'%':'–'; // 첫날부터 지금까지의 성공률
 // 돌 광택제: 단계마다 5배씩, 3단계(15배)까지. 15배면 큰 돌이 큰 은과 비슷해진다
 const POLISH=3,stoneX=(n=+run.polish)=>n?n*5:1;
 
@@ -241,14 +244,10 @@ function plan(n){const p=[],add=(k,s,m)=>{for(let i=0;i<m;i++)p.push([k,s])};
  add('fossil',0,n>=2?1:0);add('gold',1,ri(2,3));add('silver',1,z?1:2);add('stone',1,Math.min(4,1+Math.floor(n/2)));
  for(let i=0,m=n>=2?Math.min(4,1+Math.floor(n/3)):0;i<m;i++)add('tnt',n>=6&&i===0?2:n>=4&&i<2?1:ri(0,n>=3?1:0),1);add('beetle',0,n>=4?Math.min(2,Math.floor(n/4)):0);add('diamond',0,n>=3?ri(1,Math.min(3,Math.floor(n/3))):0);
  add('bag',0,ri(1,2));add('copper',1,z?1:2);add('gold',0,ri(2,4));add('silver',0,ri(2,3));add('copper',0,ri(2,3));add('stone',0,2);return p}
-// 마그마: 크고 작은 둥근 덩이를 이어 만든 불규칙한 모양. 부딪힘도 이 모양 그대로 따진다
-function magma(seed){const f=rng(seed*7+11),t=Math.floor(f()*5),L=[],put=(x,y,r)=>L.push([x,y,r]),n=v=>(f()-.5)*v;
- if(t===0){let y=n(8);for(let i=0;i<5;i++){put(-38+i*19+n(5),y,[8,12,14,11,7][i]+n(4));y+=n(15)}}        // 옆으로 길게 스민 줄기
- else if(t===1){put(n(5),6,18);put(-22,-2+n(8),12);put(20,-8+n(8),12);put(34,-17+n(8),7);put(-37,4+n(8),7)}  // 양쪽으로 뻗은 웅덩이
- else if(t===2){let x=-13;for(let i=0;i<5;i++){put(x,-32+i*16,[7,10,13,14,9][i]+n(3));x+=5+f()*7}}           // 비스듬히 솟은 줄기
- else if(t===3){put(-19,3,15);put(18,-3,14);put(0,8+n(5),10);put(33,8+n(8),7);put(-13,-17,8)}               // 두 웅덩이
- else{put(0,2,17);put(-17,13,11);put(18,12,10);put(4,-17,10);put(12,-30,6)}                                  // 갈래진 덩어리
- if(f()<.5)for(const l of L)l[0]*=-1;return L}
+// 마그마 그림 6장의 모양. l: 부딪힘을 따지는 원들, o: 뜨겁게 빛나는 곳 (그림 가운데가 원점, 그림 픽셀 단위)
+const MAGMA=[{"w":411,"h":202,"l":[[-52,-12,57],[28,29,55],[122,-27,49],[-134,19,48],[62,23,52],[154,-56,30],[152,-12,33],[-150,40,38],[-98,41,29],[-26,-7,53],[110,-22,52],[-2,45,31],[-70,-24,42],[26,58,33]],"o":[[-26,-10,12],[18,27,12],[56,27,11],[-68,-18,11]]},{"w":363,"h":351,"l":[[-34,34,61],[66,-56,55],[-88,102,52],[42,38,50],[122,-100,40],[110,-126,32],[-142,106,26],[38,0,54],[-118,142,18],[-68,92,48],[-46,12,44],[42,54,41],[96,-84,46],[56,50,40]],"o":[[-36,40,15],[18,28,13],[30,10,12],[-4,32,12]]},{"w":343,"h":275,"l":[[-14,6,79],[94,-74,41],[20,12,74],[-106,-36,41],[96,64,40],[-84,80,33],[-120,74,24],[132,60,25],[118,-66,31],[34,-16,59],[-100,98,24],[-124,-24,31],[-8,-50,34],[6,64,34]],"o":[[-4,4,34],[20,8,26],[-22,6,27],[66,36,11]]},{"w":343,"h":288,"l":[[-72,33,80],[80,-41,71],[78,-74,54],[6,-6,32],[-68,61,65],[-84,-2,58],[86,-12,53],[-22,76,34],[122,-94,23],[-68,-47,24],[36,-82,27],[116,11,26],[-126,27,36],[122,-41,39]],"o":[[-66,27,27],[78,-36,25],[-56,48,20],[-44,16,15]]},{"w":301,"h":291,"l":[[4,-22,87],[-60,-60,69],[74,-66,60],[-2,68,31],[-64,26,26],[58,6,39],[-70,-58,63],[66,-80,53],[8,116,12],[6,54,38],[98,-38,31],[76,46,14],[2,86,22],[-106,-100,17]],"o":[[8,-22,23],[-36,-46,20],[58,-52,15],[32,-36,17]]},{"w":321,"h":291,"l":[[28,2,107],[-46,2,92],[44,58,71],[42,-58,72],[-76,52,52],[-78,-56,40],[86,2,61],[-92,0,56],[62,-70,55]],"o":[[4,-2,31],[-38,6,19],[44,16,13],[-20,22,15]]}];
+// 씨앗 하나로 그림, 크기, 좌우 뒤집기를 정한다
+function magma(seed){const f=rng(seed*7+11);f();const t=Math.floor(f()*MAGMA.length),sc=.25+f()*.06,fx=f()<.5?-1:1,fit=a=>a.map(([x,y,r])=>[x*sc*fx,y*sc,r*sc]);return{t,sc,fx,lobes:fit(MAGMA[t].l),hot:fit(MAGMA[t].o)}}
 // 점에서 물체 겉까지의 거리
 const gap=(q,x,y)=>q.lobes?Math.min(...q.lobes.map(l=>Math.hypot(q.x+l[0]-x,q.y+l[1]-y)-l[2])):Math.hypot(q.x-x,q.y-y)-q.r;
 // 드릴로 집을 수 있는 자리인지: 물체를 향한 각도 가운데 마그마에 막히지 않은 비율이 절반을 넘어야 한다
@@ -265,7 +264,7 @@ function unblock(){const lava=items.filter(q=>q.k==='lava'),o=O();if(!lava.lengt
  items=items.filter(q=>!q.gone)}
 function generate(n){
  items=[];const o=O(),hw=BASE.hw,y0=GY+34,y1=BASE.h-18;
- for(const[k,s]of plan(n)){const K=KIND[k],seed=ri(1,9999),lobes=k==='lava'?magma(seed):null,r=lobes?Math.max(...lobes.map(l=>Math.hypot(l[0],l[1])+l[2])):K.r[s];
+ for(const[k,s]of plan(n)){const K=KIND[k],seed=ri(1,9999),mg=k==='lava'?magma(seed):null,lobes=mg&&mg.lobes,r=lobes?Math.max(...lobes.map(l=>Math.hypot(l[0],l[1])+l[2])):K.r[s];
   // 비싼 것일수록 깊은 곳에
   const deep=k==='diamond'?.6:k==='gold'&&s===2?.45:k==='fossil'?.4:k==='beetle'?.3:{mask:.45,tusk:.35,ice:.25,egg:.5,ruby:.5,star:.5,lava:.3}[k]||(s===2?.25:0);
   // 클수록 두더지에게서 먼 곳에 (열에 한두 개는 예외)
@@ -274,7 +273,7 @@ function generate(n){
    if(Math.abs(x-o.x)>(y-o.y)*2.5)continue;
    if(i<200&&Math.hypot(x-o.x,y-o.y)<reach*need)continue;
    const m=i<160?9:3;if(items.some(q=>lobes?lobes.some(l=>gap(q,x+l[0],y+l[1])<l[2]+m):gap(q,x,y)<r+m))continue;
-   items.push({k,s,x,y,r,v:K.v[s],w:K.w[s],seed,...(lobes&&{lobes}),dir:Math.random()<.5?-1:1,ph:rnd(0,6)});break}}
+   items.push({k,s,x,y,r,v:K.v[s],w:K.w[s],seed,...(mg&&{lobes,mg}),dir:Math.random()<.5?-1:1,ph:rnd(0,6)});break}}
  spread(BASE.hw,BASE.h,W/2);
  // 드릴 각도가 닿지 않는 구석은 안쪽으로
  for(const q of items){const m=(q.y-o.y)*3;q.x=clamp(q.x,o.x-m,o.x+m)}
@@ -285,7 +284,7 @@ function generate(n){
 function startStage(){
  const d=level(run.stage);generate(run.stage);
  target=Math.round(total*d.goal/10)*10;
- left=d.time;earned=0;combo=0;shots=tries=hits=0;goalSaid=false;lastTick=99;parts=[];pops=[];shake=0;
+ left=d.time;earned=0;combo=0;goalSaid=false;lastTick=99;parts=[];pops=[];shake=0;
  items.forEach(q=>{if(q.k==='stone')q.v*=stoneX()});
  drill={s:'swing',t:0,a:0,l:REST,load:null,spin:0,fast:false};
  keep();paintBg();mode='play';hideSheet();hud();
@@ -296,13 +295,13 @@ function endStage(){
   const done=run.stage;run.stage++;keep();sfx.win();mode='shop';shopSheet(done,bonus);settle();
  }else{sfx.lose();mode='over';
   // 목표를 못 채우면 도전이 끝나고, 그때까지의 성적을 순위표에 올릴 수 있다
-  const day=run.stage-1,money=run.earnedAll+earned,short=target-earned;save.run=null;save.pending=money>0?{day,money,short}:null;store();
+  const day=run.stage-1,money=run.earnedAll+earned,short=target-earned;save.run=null;save.pending=money>0?{day,money,short,hits:run.hits,tries:run.tries}:null;store();
   save.pending?recordSheet():overSheet(short);settle()}
 }
 
 /* ---------- 진행 ---------- */
 const tip=()=>{const o=O();return{x:o.x+Math.sin(drill.a)*drill.l,y:o.y+Math.cos(drill.a)*drill.l}};
-function fire(){if(mode!=='play'||drill.s!=='swing'||left<=0)return;drill.s='down';drill.fast=drill.half=false;dug=0;shots++;hud();play('launch',.7,rnd(.96,1.04))||tone(180,.1,'square',.06)}
+function fire(){if(mode!=='play'||drill.s!=='swing'||left<=0)return;drill.s='down';drill.fast=drill.half=false;dug=0;play('launch',.7,rnd(.96,1.04))||tone(180,.1,'square',.06)}
 function burst(x,y,n,cols,sp=190){for(let i=0;i<n;i++){const a=rnd(0,TAU),v=rnd(30,sp);parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-60,l:rnd(.35,.8),r:rnd(2,5),c:cols[i%cols.length]})}}
 function pop(x,y,t,col,size=22,life=1.2){pops.push({x:clamp(x,90,W-90),y,t,c:col,z:size,l:life,m:life})}
 function explode(q){
@@ -312,7 +311,7 @@ function explode(q){
   for(const z of items)if(!z.gone&&z!==b&&z.k!=='lava'&&Math.hypot(z.x-b.x,z.y-b.y)<R+z.r*.4){if(z.k==='tnt')list.push(z);else z.gone=true}}
  items=items.filter(z=>!z.gone);sfx.boom(big);shake=8+big*6;combo=0;sad=1.4;pop(q.x,q.y,['펑!','쾅!','콰과광!'][big],'#ffd24a',30+big*8)}
 // 전갈·용암·다이너마이트·빈손은 실패. 돌은 광택제가 있으면 성공, 없으면 실패. 얼음을 처음 깨는 한 번은 성공률에 넣지 않는다
-function land(){const q=drill.load;if(!drill.half){tries++;if(q&&(q.k==='stone'?run.polish:!JUNK.includes(q.k)))hits++}drill.load=null;drill.l=REST;drill.s='swing';drill.hot=false;
+function land(){const q=drill.load;if(!drill.half){run.tries++;if(q&&(q.k==='stone'?run.polish:!JUNK.includes(q.k)))run.hits++}drill.load=null;drill.l=REST;drill.s='swing';drill.hot=false;
  if(!q){combo=0}else{
   save.dex[q.k]=(save.dex[q.k]||0)+1;const y=GY+34;
   if(q.k==='stone'){combo=0;gain(q.v);pop(W/2,y,(run.polish?'반짝 돌 +':'돌… +')+won(q.v),'#fff');if(!run.polish)sad=1}
@@ -358,7 +357,7 @@ function step(dt){
 /* ---------- 그림 파일: 없거나 아직 안 불러왔으면 코드 그림으로 대신한다 ---------- */
 const IMG={};
 const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','head-drill','head-claw','rig','rig-pull','rig-cheer','rig-sad','chain','shop-motor','motor1.webp','motor2.webp','motor3.webp','motor4.webp','motor5.webp','motor6.webp','tnt0','tnt1','tnt2','sky1.jpg','sky2.jpg','sky3.jpg','sky4.jpg','sky5.jpg','soil1.jpg','soil2.jpg','soil3.jpg','soil4.jpg','soil5.jpg',
- 'potato','worm','mask','scorpion','tusk','ice','ice2','ruby','egg','star','alien'];
+ 'potato','worm','mask','scorpion','tusk','ice','ice2','ruby','egg','magma1.webp','magma2.webp','magma3.webp','magma4.webp','magma5.webp','magma6.webp','star','alien'];
 // 하늘과 땅속 그림이 둘 다 위 목록에 있는 지역만 열린다. 예) sky4.jpg 와 soil4.jpg 를 넣으면 화산 지대가 열린다
 const OPEN=AREAS.map((_,i)=>i).filter(i=>FILES.includes(`sky${i+1}.jpg`)&&FILES.includes(`soil${i+1}.jpg`));
 const shut=LOCAL.filter((_,i)=>!OPEN.includes(i)).flat();
@@ -381,6 +380,7 @@ function paintMagma(g,L,seed){const f=rng(seed+5),dots=[];
  for(const[x,y,r]of dots)if(r>9&&f()<.14){g.fillStyle='#7a1a10d0';g.beginPath();const a=f()*TAU,d=r*.45;for(let i=0;i<6;i++){const t=i/6*TAU,w=1.8+f()*2.6;g.lineTo(x+Math.cos(a)*d+Math.cos(t)*w*1.4,y+Math.sin(a)*d+Math.sin(t)*w)}g.fill()}}
 const COL={gold:['#ffc52e','#d98a00','#fff0a6','#7d4a00'],silver:['#dbe5ec','#97a9b8','#ffffff','#4c5b68'],copper:['#d9793f','#9c4a21','#ffbe92','#552410'],stone:['#8b8782','#625e5a','#b4b0aa','#34312e']};
 function paint(g,q){const r=q.r,im=IMG[q.k+(KIND[q.k].r.length>1?q.s:'')+(q.hit?2:'')];
+ if(q.k==='lava'){const m=q.mg||{t:3,sc:r*2.2/MAGMA[3].w,fx:1},i=IMG['magma'+(m.t+1)];if(i){g.save();g.scale(m.sc*m.fx,m.sc);g.imageSmoothingQuality='high';g.drawImage(i,-i.width/2,-i.height/2);g.restore();return}}
  if(im&&q.k==='tnt'){const f=r*[3.3,2.9,2.8][q.s]/im.height;g.imageSmoothingQuality='high';g.drawImage(im,-im.width*f/2,-im.height*f*.6,im.width*f,im.height*f);return}
  if(im){const f=r*2.24/Math.max(im.width,im.height);g.imageSmoothingQuality='high';g.drawImage(im,-im.width*f/2,-im.height*f/2,im.width*f,im.height*f);return}g.lineJoin=g.lineCap='round';
  if(COL[q.k]){const C=COL[q.k],gold=q.k==='gold',n=gold?9:q.k==='stone'?8:7;
@@ -414,7 +414,7 @@ function paintLocal(g,q,r){const E=(x,y,a,b,f,st,rot=0)=>{g.beginPath();g.ellips
  else if(k==='ice'){P([[-.8,-.7],[.3,-.95],[.9,-.5],[.85,.6],[.1,.95],[-.85,.65]],'#bfeafa','#2b6c94');E(0,r*.05,r*.4,r*.34,'#e9c45f');P([[-.8,-.7],[.3,-.95],[.15,-.45],[-.35,-.3]],'#f4fdff');P([[.15,-.45],[.9,-.5],[.85,.6],[.4,.2]],'#8fd3efaa');if(q.hit){g.strokeStyle='#1b4d70';g.lineWidth=2.2;g.beginPath();for(const L of[[[-.1,-.85],[.05,-.3],[-.3,.1],[-.1,.8]],[[.05,-.3],[.55,-.05],[.8,.3]],[[-.3,.1],[-.8,.2]]])L.forEach((p,i)=>i?g.lineTo(p[0]*r,p[1]*r):g.moveTo(p[0]*r,p[1]*r));g.stroke()}}
  else if(k==='ruby'){P([[0,-1.05],[.75,-.45],[.75,.45],[0,1.05],[-.75,.45],[-.75,-.45]],'#f0342f','#5a0a10');P([[0,-1.05],[-.75,-.45],[-.3,-.25],[0,-.5]],'#ffb08a');P([[.75,-.45],[.75,.45],[.3,.25],[.3,-.25]],'#a81222')}
  else if(k==='egg'){g.beginPath();g.moveTo(0,-r);g.bezierCurveTo(r*.75,-r*.9,r*1.1,r,0,r);g.bezierCurveTo(-r*1.1,r,-r*.75,-r*.9,0,-r);g.fillStyle='#3f8f6e';g.fill();g.save();g.clip();for(let y=-2;y<4;y++)for(let x=-3;x<4;x++){g.beginPath();g.arc((x+(y&1)/2)*r*.42,y*r*.32,r*.22,0,Math.PI);g.strokeStyle='#1d5742';g.lineWidth=1.8;g.stroke()}E(-r*.3,-r*.45,r*.14,r*.26,'#b8f0cf',0,.4);g.restore();g.strokeStyle='#143a2c';g.lineWidth=2;g.beginPath();g.moveTo(0,-r);g.bezierCurveTo(r*.75,-r*.9,r*1.1,r,0,r);g.bezierCurveTo(-r*1.1,r,-r*.75,-r*.9,0,-r);g.stroke()}
- else if(k==='lava'){const m=q.lobes;if(!m)g.scale(r/48,r/48);paintMagma(g,m||magma(q.seed||3),q.seed||3)}
+ else if(k==='lava'){const m=q.mg||magma(q.seed||3);paintMagma(g,m.lobes,q.seed||3)}
  else if(k==='star'){const L=[];for(let i=0;i<10;i++){const a=-Math.PI/2+i*TAU/10,z=i%2?.5:1.1;L.push([Math.cos(a)*z,Math.sin(a)*z])}P(L,'#ffe45c','#7a5200');P([[0,-1.1],[.29,-.4],[0,0],[-.29,-.4]],'#fffbd0')}
  else{g.strokeStyle='#23502a';g.lineWidth=2;for(const d of[-1,1]){g.beginPath();g.moveTo(d*r*.25,-r*.6);g.lineTo(d*r*.4,-r);g.stroke();E(d*r*.42,-r*1.02,2.4,2.4,'#ffe45c')}E(0,r*.55,r*.42,r*.42,'#6d5bd0','#2c2266');E(0,-r*.15,r*.78,r*.6,'#8fdc6a','#23502a');for(const d of[-1,1])E(d*r*.3,-r*.15,r*.17,r*.25,'#16241a');E(-r*.25,-r*.23,1.6,1.8,'#fff');E(r*.35,-r*.23,1.6,1.8,'#fff')}}
 function gem(g,r){const P=[[-.55,-.6],[.55,-.6],[1,-.1],[0,.95],[-1,-.1]].map(p=>[p[0]*r,p[1]*r]);g.beginPath();P.forEach(p=>g.lineTo(...p));g.closePath();g.fillStyle='#8fe9ff';g.fill();
@@ -512,9 +512,9 @@ function draw(){
  const k=S*D;c.setTransform(k,0,0,k,0,0);if(shake>0&&!calm)c.translate(rnd(-shake,shake)*.5,rnd(-shake,shake)*.5);
  c.drawImage(bg,0,0,W,H);c.drawImage(dig,0,0,W,H);
  for(const q of items)drawItem(q);
- for(const q of items)if(q.k==='lava'&&!calm)q.lobes.forEach(([x,y,r],i)=>{const t=(clock*.55+i*.37+q.ph)%1,p=.5+.5*Math.sin(clock*2.2+i+q.ph),X=q.x+x,Y=q.y+y,g=c.createRadialGradient(X,Y,1,X,Y,r+9);
-  g.addColorStop(0,`rgba(255,190,70,${.2+p*.2})`);g.addColorStop(1,'rgba(255,90,20,0)');c.fillStyle=g;c.beginPath();c.arc(X,Y,r+9,0,TAU);c.fill();
-  if(r>9){const b=Math.sin(t*Math.PI)*r*.26;ell(X+Math.sin(i*5+q.ph)*r*.35,Y+r*.25-t*r*.5,b,b,'#fff0a8b0')}});
+ for(const q of items)if(q.k==='lava'&&!calm)q.mg.hot.forEach(([x,y,r],i)=>{const t=(clock*.5+i*.37+q.ph)%1,v=.5+.5*Math.sin(clock*2.4+i*1.3+q.ph),X=q.x+x,Y=q.y+y,z=r+8,g=c.createRadialGradient(X,Y,0,X,Y,z);
+  g.addColorStop(0,`rgba(255,235,130,${v*.55})`);g.addColorStop(1,'rgba(255,120,20,0)');c.fillStyle=g;c.beginPath();c.arc(X,Y,z,0,TAU);c.fill();
+  const b=Math.sin(t*Math.PI)*1.7;ell(X+Math.sin(i*5+q.ph)*r*.5,Y+3-t*6,b,b,'#fff3b0c0')});
  for(const q of items)if((q.k==='diamond'||q.k==='gold'&&q.s===2)&&!calm){const t=(clock*.6+q.ph)%2.4;if(t<.5){const z=Math.sin(t*TAU)*6;c.fillStyle='#fff';c.save();c.translate(q.x-q.r*.4,q.y-q.r*.5);c.beginPath();for(let i=0;i<8;i++){const a=i*TAU/8,r=i%2?z*.25:z;c.lineTo(Math.cos(a)*r,Math.sin(a)*r)}c.fill();c.restore()}}
  rig();drawDrill();pulley();mood();
  for(const p of parts){c.globalAlpha=clamp(p.l*2.5,0,1);ell(p.x,p.y,p.r,p.r,p.c)}c.globalAlpha=1;
@@ -524,7 +524,7 @@ function draw(){
 /* ---------- 화면 글자 ---------- */
 const ON='<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zM15 8a5 5 0 0 1 0 8zM15 3a9.5 9.5 0 0 1 0 18v-2.5a7 7 0 0 0 0-13z"/></svg>',OFF='<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zM15 9.5 16.5 8l2.5 2.5L21.500 8 23 9.500 20.500 12 23 14.500 21.500 16 19 13.500 16.500 16 15 14.500 17.500 12z"/></svg>';
 function tickHud(){const s=Math.max(0,Math.ceil(left));if($('time').textContent!=s)$('time').textContent=s;$('time').className=s<=10?'low':''}
-function hud(){const n=run?run.stage:1;$('st').textContent=n+'일차';$('area').textContent=areaOf(n).name;$('gt').textContent=won(earned);$('tg').textContent=won(target);$('fill').style.width=clamp(earned/target*100,0,100)+'%';$('goal').className=earned>=target?'ok':'';$('sh').textContent=shots+'번';$('rate').textContent='성공 '+(tries?Math.round(hits/tries*100)+'%':'–');
+function hud(){const n=run?run.stage:1;$('st').textContent=n+'일차';$('area').textContent=areaOf(n).name;$('gt').textContent=won(earned);$('tg').textContent=won(target);$('fill').style.width=clamp(earned/target*100,0,100)+'%';$('goal').className=earned>=target?'ok':'';if(run){$('sh').textContent=run.hits+'/'+run.tries;$('rate').textContent=rate(run)}
  tickHud();$('hud').hidden=mode==='title'||mode==='intro'}
 function hideSheet(){$('sheet').hidden=true;document.activeElement&&document.activeElement.blur()}
 function sheet(h,cls=''){$('panel').className=cls;$('panel').innerHTML=h;$('sheet').hidden=false;$('panel').scrollTop=0;hud()}
@@ -570,7 +570,7 @@ function shopSheet(done,bonus){
 const esc=t=>String(t).replace(/[&<>"']/g,m=>`&#${m.charCodeAt(0)};`);
 const whenText=t=>{if(!t)return'';const d=new Date(t),z=n=>String(n).padStart(2,'0');return`${d.getMonth()+1}/${d.getDate()}<br>${z(d.getHours())}:${z(d.getMinutes())}`};
 function recordSheet(){const r=save.pending;
- sheet(`<h2>${r.day+1}일차에서 멈췄어요</h2><p class="sum">${r.day}일 통과, 모두 ${won(r.money)}. 마지막 날 목표까지 ${won(r.short)} 모자랐어요.</p><label for="nm">닉네임 (모두에게 보여요)</label><input id="nm" maxlength="5" autocomplete="off" placeholder="5글자까지" value="${esc(save.name.slice(0,5))}"><p id="msg" role="status"></p><button class="big" id="reg">순위에 올리기</button><button class="alt" id="home">올리지 않고 처음 화면으로</button>`);
+ sheet(`<h2>${r.day+1}일차에서 멈췄어요</h2><p class="sum">${r.day}일 통과, 모두 ${won(r.money)}${r.tries?`, 성공률 ${rate(r)} (${r.hits}/${r.tries})`:''}. 마지막 날 목표까지 ${won(r.short)} 모자랐어요.</p><label for="nm">닉네임 (모두에게 보여요)</label><input id="nm" maxlength="5" autocomplete="off" placeholder="5글자까지" value="${esc(save.name.slice(0,5))}"><p id="msg" role="status"></p><button class="big" id="reg">순위에 올리기</button><button class="alt" id="home">올리지 않고 처음 화면으로</button>`);
  let busy=false;
  const add=async()=>{const name=cleanName($('nm').value);if(busy)return;
   if(!name||lbBad(name)){$('msg').textContent=name?'다른 닉네임을 써 주세요':'닉네임을 적어 주세요';return}
@@ -584,7 +584,7 @@ async function rankSheet(mine){
  on('go',()=>{run=newRun();enter()});on('home',titleSheet);
  const box=$('rk');let a;
  try{a=await lbTop()}catch(e){box.innerHTML='<p>순위를 불러올 수 없어요</p>';return}
- box.innerHTML=a.length?`<table><thead><tr><th>순위</th><th>닉네임</th><th>일시</th><th class="r">금액</th><th>일차</th></tr></thead><tbody>${a.map((q,i)=>`<tr class="${q.id===mine?'me':''}"><td class="${i<3?'m':''}">${['🥇','🥈','🥉'][i]||i+1}</td><td>${esc(lbBad(q.name)?'익명':q.name)}</td><td class="w">${whenText(q.at)}</td><td class="r">${won(q.money)}</td><td>${q.day}일</td></tr>`).join('')}</tbody></table>`:'<p>아직 기록이 없어요. 첫 번째가 되어 보세요!</p>';
+ box.innerHTML=a.length?`<table><thead><tr><th>순위</th><th>닉네임</th><th>일시</th><th class="r">금액</th><th>일차</th><th>성공률</th></tr></thead><tbody>${a.map((q,i)=>`<tr class="${q.id===mine?'me':''}"><td class="${i<3?'m':''}">${['🥇','🥈','🥉'][i]||i+1}</td><td>${esc(lbBad(q.name)?'익명':q.name)}</td><td class="w">${whenText(q.at)}</td><td class="r">${q.money.toLocaleString('ko-KR')}</td><td>${q.day}일</td><td class="p">${rate(q)}</td></tr>`).join('')}</tbody></table>`:'<p>아직 기록이 없어요. 첫 번째가 되어 보세요!</p>';
  const me=box.querySelector('.me');if(me)me.scrollIntoView({block:'center'})}
 function practiceSheet(){
  sheet(`<h2>연습 모드</h2><p>목표를 못 채워도 계속할 수 있어요. 순위에는 올라가지 않아요. 해 보고 싶은 날을 고르세요.</p><div class="days">${[1,3,5,7,9].map(n=>`<button id="p${n}">${n}일차<small>${areaOf(n).name}</small></button>`).join('')}</div><button class="alt" id="home">처음 화면으로</button>`);
