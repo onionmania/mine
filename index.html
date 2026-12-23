@@ -66,6 +66,9 @@ button:disabled{opacity:.45;cursor:default}
 .mini button{background:#fff3e0;box-shadow:0 3px 0 #2a1206aa;font-size:16px;padding:0 2px;white-space:nowrap}
 @media (orientation:landscape) and (max-height:520px){#panel.menu{max-width:440px}#panel.menu h1 img{height:68px;width:auto;margin:auto}.menu .big{min-height:44px;margin-top:4px;font-size:20px}.menu .alt{margin-top:7px}.mini{margin-top:9px}}
 #panel{word-break:keep-all}
+#tool{position:absolute;top:max(4px,calc(var(--ground,240px) - 128px));left:calc(100% - 58px);width:54px;height:88px;padding:4px 0 3px;display:grid;justify-items:center;align-content:space-between;background:#2a1206b8;border:3px solid #a98a63;border-radius:14px;color:#ffe9c4;font-size:13px;line-height:1;touch-action:manipulation;box-shadow:none}
+#tool[hidden]{display:none}#tool img{width:20px;height:61px}
+#tool[aria-pressed=true]{background:#1f8f4de6;border-color:#c9ffd8;color:#fff}
 #panel p{margin:6px 0 12px}
 .big{width:100%;background:var(--gold);box-shadow:0 4px 0 #b97c00;font-size:21px;min-height:52px;margin-top:10px}
 .alt{width:100%;background:#eee3d8;margin-top:12px}
@@ -100,6 +103,7 @@ button:disabled{opacity:.45;cursor:default}
 .new li{display:grid;grid-template-columns:56px 1fr;gap:0 12px;align-items:center;background:#f4ece4;border-radius:12px;padding:8px 12px;line-height:1.3}
 .new canvas{width:52px;height:52px;grid-row:span 2}.new small{font-size:15px}
 </style>
+<button id="tool" hidden aria-label="폭탄 해체 드릴로 바꾸기" aria-pressed="false"><img alt="" width="22" height="66"><span>해체</span></button>
 <div id="sheet"><div id="panel"></div></div>
 </main>
 <script>
@@ -177,7 +181,7 @@ function drillSound(){const kind=mode==='play'&&!save.mute?(drill.s==='down'?'do
  if(loops.kind!==kind){for(const p of loops.list||[])p.s.stop();loops.kind=kind;
   loops.list=(kind==='down'?[play('chain1',.3,1,true),play('chain2',.3,1,true)]:kind==='up'?[play('winch',.45,rate,true)]:[]).filter(Boolean)}
  else if(kind==='up')for(const p of loops.list)p.s.playbackRate.value=rate}
-const sfx={catch:()=>tone(330,.09,'square',.05),stone:()=>tone(120,.16,'square',.07),empty:()=>tone(200,.18,'triangle',.08,0,110),
+const sfx={defuse:()=>{tone(880,.06,'square',.06);tone(1320,.1,'triangle',.12,.07);tone(1760,.16,'triangle',.1,.15)},catch:()=>tone(330,.09,'square',.05),stone:()=>tone(120,.16,'square',.07),empty:()=>tone(200,.18,'triangle',.08,0,110),
  cash:b=>{if(play(b?'jackpot':'coin',b?.7:.6))return;[660,880,1100,1320].slice(0,b?4:2).forEach((f,i)=>tone(f,.13,'triangle',.11,i*.07))},boom:(s=1)=>{noise(.45+s*.25,.4+s*.13,900-s*200);tone(100-s*15,.35+s*.2,'sine',.25,0,28)},
  tick:()=>tone(900,.05,'square',.04),win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,'triangle',.12,i*.12)),lose:()=>[392,330,262].forEach((f,i)=>tone(f,.28,'triangle',.11,i*.2)),buy:()=>tone(700,.12,'triangle',.1,0,1100)};
 
@@ -226,11 +230,12 @@ async function lbFetch(){
 const BASE={hw:174,h:740},FIELD={...BASE};
 let W=380,H=720,S=1,D=1;const GY=228,PY=GY-72;
 let mode='title',run=null,items=[],parts=[],pops=[],earned=0,target=1,left=60,total=0,combo=0,shake=0,goalSaid=false;
+let tool=false; // 해체 드릴로 갈아 끼웠는지. 드릴이 나가 있을 때 바꾸면 다음 발사부터 적용된다
 let drill={s:'swing',t:0,a:0,l:REST,load:null,spin:0,fast:false},crank=0,cheer=0,sad=0,clock=0,lastTick=99,bg=null,dig=null,dg=null,lay=[],dug=0;
 const O=()=>({x:W/2,y:PY+4}),half=()=>FIELD.hw,zone=n=>OPEN[Math.floor((n-1)/2)%OPEN.length],areaOf=n=>AREAS[zone(n)];
 
 function keep(){if(!run.test)save.run={...run};store()}
-function newRun(){return{stage:1,wallet:0,earnedAll:0,motor:0,laser:false,polish:0,tries:0,hits:0}}
+function newRun(){return{stage:1,wallet:0,earnedAll:0,motor:0,laser:false,polish:0,defuse:0,tries:0,hits:0}}
 const rate=r=>r.tries?Math.round(r.hits/r.tries*100)+'%':'–'; // 첫날부터 지금까지의 성공률
 // 돌 광택제: 단계마다 5배씩, 3단계(15배)까지. 15배면 큰 돌이 큰 은과 비슷해진다
 const POLISH=3,stoneX=(n=+run.polish)=>n?n*5:1;
@@ -291,7 +296,7 @@ function generate(n){
 function startStage(){
  const d=level(run.stage);generate(run.stage);
  target=Math.round(total*d.goal/10)*10;
- left=d.time;earned=0;combo=0;goalSaid=false;lastTick=99;parts=[];pops=[];shake=0;
+ left=d.time;earned=0;combo=0;tool=false;goalSaid=false;lastTick=99;parts=[];pops=[];shake=0;
  items.forEach(q=>{if(q.k==='stone')q.v*=stoneX()});
  drill={s:'swing',t:0,a:0,l:REST,load:null,spin:0,fast:false};
  keep();paintBg();mode='play';hideSheet();hud();
@@ -308,8 +313,11 @@ function endStage(){
 
 /* ---------- 진행 ---------- */
 const tip=()=>{const o=O();return{x:o.x+Math.sin(drill.a)*drill.l,y:o.y+Math.cos(drill.a)*drill.l}};
-function fire(){if(mode!=='play'||drill.s!=='swing'||left<=0)return;drill.s='down';drill.fast=drill.half=false;dug=0;play('launch',.7,rnd(.96,1.04))||tone(180,.1,'square',.06)}
+function fire(){if(mode!=='play'||drill.s!=='swing'||left<=0)return;drill.s='down';drill.fast=drill.half=drill.ok=false;drill.tool=tool;dug=0;play('launch',.7,rnd(.96,1.04))||tone(180,.1,'square',.06)}
 function burst(x,y,n,cols,sp=190){for(let i=0;i<n;i++){const a=rnd(0,TAU),v=rnd(30,sp);parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-60,l:rnd(.35,.8),r:rnd(2,5),c:cols[i%cols.length]})}}
+function swap(){if(mode!=='play'||!run.defuse)return;tool=!tool;tone(tool?520:390,.07,'square',.06);tone(tool?780:300,.09,'square',.05,.07);toolBtn()}
+// 바꾸기 단추: 해체 드릴을 산 뒤에만 보인다
+function toolBtn(){const b=$('tool');b.hidden=!(run&&run.defuse&&(mode==='play'||mode==='pause'));if(b.hidden)return;b.setAttribute('aria-pressed',tool);const i=b.firstElementChild,f=`img/head-def${run.defuse}.webp`;if(i.getAttribute('src')!==f)i.src=f;b.lastElementChild.textContent=tool?'해체 중':'해체'}
 function pop(x,y,t,col,size=22,life=1.2){pops.push({x:clamp(x,90,W-90),y,t,c:col,z:size,l:life,m:life})}
 function explode(q){
  const list=[q];let big=0;while(list.length){const b=list.pop();if(b.gone)continue;b.gone=true;const R=BLAST[b.s];big=Math.max(big,b.s);
@@ -318,8 +326,11 @@ function explode(q){
   for(const z of items)if(!z.gone&&z!==b&&z.k!=='lava'&&Math.hypot(z.x-b.x,z.y-b.y)<R+z.r*.4){if(z.k==='tnt')list.push(z);else z.gone=true}}
  items=items.filter(z=>!z.gone);sfx.boom(big);shake=8+big*6;combo=0;sad=1.4;pop(q.x,q.y,['펑!','쾅!','콰과광!'][big],'#ffd24a',30+big*8)}
 // 전갈·용암·다이너마이트·빈손은 실패. 돌은 광택제가 있으면 성공, 없으면 실패. 얼음을 처음 깨는 한 번은 성공률에 넣지 않는다
-function land(){const q=drill.load;if(!drill.half){run.tries++;if(q&&(q.k==='stone'?run.polish:!JUNK.includes(q.k)))run.hits++}drill.load=null;drill.l=REST;drill.s='swing';drill.hot=false;
- if(!q){combo=0}else{
+function land(){const q=drill.load;if(!drill.half){run.tries++;if(drill.ok||q&&!drill.tool&&(q.k==='stone'?run.polish:!JUNK.includes(q.k)))run.hits++}drill.load=null;drill.l=REST;drill.s='swing';drill.hot=false;
+ if(!q){if(!drill.ok)combo=0}
+ // 해체 드릴로 집은 것은 모두 0원이고 좋은 효과도 없다. 전갈의 나쁜 효과는 그대로다
+ else if(drill.tool&&q.k!=='scorpion'){combo=0;sad=1;sfx.empty();pop(W/2,GY+34,`${KIND[q.k].name} 0원… 해체 드릴이에요`,'#ffd9b0',21)}
+ else{
   save.dex[q.k]=(save.dex[q.k]||0)+1;const y=GY+34;
   if(q.k==='stone'){combo=0;gain(q.v);pop(W/2,y,(run.polish?'반짝 돌 +':'돌… +')+won(q.v),'#fff');if(!run.polish)sad=1}
   else if(q.k==='worm'){combo++;left+=5;cheer=1;sfx.buy();pop(W/2,y,'지렁이 덕분에 시간 +5초!','#fff',24)}
@@ -350,7 +361,9 @@ function step(dt){
   if(t.y>GY+16){bore();
    if(Math.random()<.7)parts.push({x:t.x,y:t.y,vx:rnd(-80,80),vy:rnd(-140,-20),l:.4,r:rnd(2,4),c:areaOf(run.stage).soil[0]})}
   let q=items.find(z=>gap(z,t.x,t.y)<7);
-  if(q){drill.s='up';if(q.k==='tnt'){explode(q);drill.fast=true}
+  if(q){drill.s='up';if(q.k==='tnt'&&drill.tool&&q.s<run.defuse){ // 해체 성공: 폭탄만 사라지고 연속 성공은 그대로 이어진다
+    items=items.filter(z=>z!==q);drill.fast=drill.ok=true;cheer=1;burst(q.x,q.y,20,['#fff','#b9f5a8','#8fe3ff'],150);sfx.defuse();pop(q.x,q.y,'해체 성공!','#b9ffc9',27)}
+   else if(q.k==='tnt'){explode(q);drill.fast=true;if(drill.tool)pop(q.x,q.y+38,`${q.s+1}단계 드릴이 필요해요`,'#fff',19,1.8)}
    else if(q.k==='lava'){drill.hot=true;combo=0;sad=1.6;burst(t.x,t.y,20,['#ff8a1f','#ffd24a','#d63a26'],200);sfx.empty();pop(t.x,t.y,'앗 뜨거!','#ffb36b',28)}
    else if(q.k==='ice'&&!q.hit){q.hit=1;q.img=null;drill.fast=drill.half=true;burst(t.x,t.y,16,['#dff6ff','#9fdcf5','#fff'],190);tone(1500,.12,'triangle',.1,0,600);pop(q.x,q.y,'쩍! 한 번 더!','#dff6ff',24)}
    else{if(q.k==='ice'){burst(q.x,q.y,34,['#dff6ff','#9fdcf5','#fff'],240);items=items.filter(z=>z!==q);const g=Math.random()<.55,K=KIND[g?'gold':'diamond'],m=g?2:0;q={k:g?'gold':'diamond',s:m,x:q.x,y:q.y,r:K.r[m],v:K.v[m],w:K.w[m],seed:q.seed,dir:1,ph:0};pop(q.x,q.y,'얼음 속에서 '+K.name+'!','#dff6ff',24)}
@@ -363,7 +376,7 @@ function step(dt){
 
 /* ---------- 그림 파일: 없거나 아직 안 불러왔으면 코드 그림으로 대신한다 ---------- */
 const IMG={};
-const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','head-drill','head-claw','rig-wide.webp','mole-crank.webp','mole-cheer.webp','mole-sad.webp','chain','shop-motor','motor1.webp','motor2.webp','motor3.webp','motor4.webp','motor5.webp','motor6.webp','tnt0','tnt1','tnt2','sky1.jpg','sky2.jpg','sky3.jpg','sky4.jpg','sky5.jpg','soil1.jpg','soil2.jpg','soil3.jpg','soil4.jpg','soil5.jpg',
+const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','head-drill','head-claw','head-def1.webp','head-def2.webp','head-def3.webp','claw-def1.webp','claw-def2.webp','claw-def3.webp','rig-wide.webp','mole-crank.webp','mole-cheer.webp','mole-sad.webp','chain','shop-motor','motor1.webp','motor2.webp','motor3.webp','motor4.webp','motor5.webp','motor6.webp','tnt0','tnt1','tnt2','sky1.jpg','sky2.jpg','sky3.jpg','sky4.jpg','sky5.jpg','soil1.jpg','soil2.jpg','soil3.jpg','soil4.jpg','soil5.jpg',
  'potato','worm','mask','scorpion','tusk','ice','ice2','ruby','egg','magma1.webp','magma2.webp','magma3.webp','magma4.webp','magma5.webp','magma6.webp','star','alien'];
 // 하늘과 땅속 그림이 둘 다 위 목록에 있는 지역만 열린다. 예) sky4.jpg 와 soil4.jpg 를 넣으면 화산 지대가 열린다
 const OPEN=AREAS.map((_,i)=>i).filter(i=>FILES.includes(`sky${i+1}.jpg`)&&FILES.includes(`soil${i+1}.jpg`));
@@ -516,7 +529,7 @@ function chain(len){const T=IMG.chain,w=10.25,h=17.5;if(!T){c.strokeStyle='#8b8f
 function drawDrill(){const o=O(),a=drill.a,q=drill.load;
  if(mode==='play'&&run.laser&&drill.s==='swing'){c.save();c.strokeStyle='#ff4a3acc';c.lineWidth=2;c.setLineDash([7,8]);c.beginPath();c.moveTo(o.x+Math.sin(a)*(REST+8),o.y+Math.cos(a)*(REST+8));c.lineTo(o.x+Math.sin(a)*900,o.y+Math.cos(a)*900);c.stroke();c.restore()}
  c.save();c.translate(o.x,o.y);c.rotate(-a);const L=drill.l;
- const D0=IMG['head-drill'],C0=IMG['head-claw'],H=64,top=L+4-H;
+ const dt=run&&run.defuse&&(drill.s==='swing'?tool:drill.tool)?run.defuse:0,D0=dt&&IMG['head-def'+dt]||IMG['head-drill'],C0=dt&&IMG['claw-def'+dt]||IMG['head-claw'],H=64,top=L+4-H;
  chain(top+4);c.imageSmoothingQuality='high';
  if(D0&&C0){
   if(q){const cut=C0.height*357/642,k=clamp(q.r*2.5,32,74),y=top+H*357/676,w=H*404/676;
@@ -543,7 +556,7 @@ function draw(){
 const ON='<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zM15 8a5 5 0 0 1 0 8zM15 3a9.5 9.5 0 0 1 0 18v-2.5a7 7 0 0 0 0-13z"/></svg>',OFF='<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zM15 9.5 16.5 8l2.5 2.5L21.500 8 23 9.500 20.500 12 23 14.500 21.500 16 19 13.500 16.500 16 15 14.500 17.500 12z"/></svg>';
 function tickHud(){const s=Math.max(0,Math.ceil(left));if($('time').textContent!=s)$('time').textContent=s;$('time').className=s<=10?'low':''}
 function hud(){const n=run?run.stage:1;$('st').textContent=n+'일차';$('area').textContent=areaOf(n).name;$('gt').textContent=won(earned);$('tg').textContent=won(target);$('fill').style.width=clamp(earned/target*100,0,100)+'%';$('goal').className=earned>=target?'ok':'';if(run){$('sh').textContent=run.hits+'/'+run.tries;$('rate').textContent=rate(run)}
- tickHud();$('hud').hidden=mode==='title'||mode==='intro'}
+ toolBtn();tickHud();$('hud').hidden=mode==='title'||mode==='intro'}
 function hideSheet(){$('sheet').hidden=true;document.activeElement&&document.activeElement.blur()}
 function sheet(h,cls=''){$('panel').className=cls;$('panel').innerHTML=h;$('sheet').hidden=false;$('panel').scrollTop=0;hud()}
 // 하루가 끝난 순간 게임하던 터치가 이어져 버튼이 눌리지 않게 잠깐 잠근다.
@@ -578,12 +591,15 @@ function clearBehind(){const g=$('game').getBoundingClientRect(),R=[...document.
  items=items.filter(q=>{const x=g.left+q.x*S,y=g.top+q.y*S,m=(q.r+7)*S;return y+m<g.bottom&&!R.some(b=>x>b.left-m&&x<b.right+m&&y>b.top-m&&y<b.bottom+m)})}
 // 지금까지 모은 보물
 function dexSheet(){sheet(`<h2>내 보물</h2><ul class="dex">${DEX.filter(k=>!shut.includes(k)).map(k=>`<li class="${save.dex[k]?'':'no'}"><canvas width="88" height="88" data-k="${k}"></canvas>${save.dex[k]?KIND[k].name+'<br>'+save.dex[k]+'개':'?'}</li>`).join('')}</ul><button class="big" id="home">처음 화면으로</button>`);paintDex();on('home',titleSheet)}
+// 폭탄 해체 드릴: 단계만큼 큰 폭탄까지 해체한다 (1 작은 것, 2 중간, 3 큰 것)
+const DEFUSE=[800,1500,2500],BOMB=['작은','중간','큰'];
 const SHOP=[
  {id:'motor',n:()=>run.motor>=6?'힘센 모터':`힘센 모터 ${run.motor+1}단계`,d:'계속 20% 빨라져요',p:()=>1500+run.motor*1200,own:()=>run.motor>=6,full:'최고 단계',buy:()=>run.motor++},
  {id:'laser',n:()=>'조준 레이저',d:'날아갈 길이 계속 보여요',p:()=>2000,own:()=>run.laser,full:'적용 중',buy:()=>run.laser=true},
- {id:'polish',n:()=>run.polish>=POLISH?'돌 광택제':`돌 광택제 ${+run.polish+1}단계`,get d(){return run.polish>=POLISH?`돌 값 ${stoneX()}배`:`돌 값 ${stoneX()}배 → ${stoneX(+run.polish+1)}배`},p:()=>700+run.polish*500,own:()=>run.polish>=POLISH,full:'최고 단계',buy:()=>run.polish=+run.polish+1}];
+ {id:'polish',n:()=>run.polish>=POLISH?'돌 광택제':`돌 광택제 ${+run.polish+1}단계`,get d(){return run.polish>=POLISH?`돌 값 ${stoneX()}배`:`돌 값 ${stoneX()}배 → ${stoneX(+run.polish+1)}배`},p:()=>700+run.polish*500,own:()=>run.polish>=POLISH,full:'최고 단계',buy:()=>run.polish=+run.polish+1},
+ {id:'defuse',n:()=>run.defuse>=3?'폭탄 해체 드릴':`폭탄 해체 드릴 ${run.defuse+1}단계`,get d(){return run.defuse>=3?'모든 폭탄을 해체해요':`${BOMB[run.defuse]} 폭탄까지 해체해요`},p:()=>DEFUSE[run.defuse],own:()=>run.defuse>=3,full:'최고 단계',buy:()=>run.defuse++}];
 function shopSheet(done,bonus){
- sheet(`<h2>${run.test?`연습 ${done}일차 끝`:`${done}일차 통과!`}</h2><p class="purse"><img src="img/coin.png" width="44" height="44" alt="내 지갑"><b>${won(run.wallet)}</b></p><div class="shop">${SHOP.map(s=>{const o=s.own();return`<button id="b-${s.id}" class="${o?'own':''}" ${o||run.wallet<s.p()?'disabled':''}><img src="img/${s.id==='motor'?`motor${Math.min(6,run.motor+1)}.webp`:`shop-${s.id}.png`}" width="50" height="50" style="object-fit:contain" alt=""><span>${s.n()}</span><small>${s.d}</small><b>${o?s.full:`<img src="img/coin.png" width="18" height="18" alt="">${s.p().toLocaleString('ko-KR')}`}</b></button>`}).join('')}</div><button class="big" id="go">${run.stage}일차 시작 (${areaOf(run.stage).name})</button>`);
+ sheet(`<h2>${run.test?`연습 ${done}일차 끝`:`${done}일차 통과!`}</h2><p class="purse"><img src="img/coin.png" width="44" height="44" alt="내 지갑"><b>${won(run.wallet)}</b></p><div class="shop">${SHOP.map(s=>{const o=s.own();return`<button id="b-${s.id}" class="${o?'own':''}" ${o||run.wallet<s.p()?'disabled':''}><img src="img/${s.id==='motor'?`motor${Math.min(6,run.motor+1)}.webp`:s.id==='defuse'?`shop-defuse${Math.min(3,run.defuse+1)}.webp`:`shop-${s.id}.png`}" width="50" height="50" style="object-fit:contain" alt=""><span>${s.n()}</span><small>${s.d}</small><b>${o?s.full:`<img src="img/coin.png" width="18" height="18" alt="">${s.p().toLocaleString('ko-KR')}`}</b></button>`}).join('')}</div><button class="big" id="go">${run.stage}일차 시작 (${areaOf(run.stage).name})</button>`);
  SHOP.forEach(s=>on('b-'+s.id,()=>{if(s.own()||run.wallet<s.p())return;run.wallet-=s.p();s.buy();sfx.buy();keep();const y=$('panel').scrollTop;shopSheet(done,bonus);$('panel').scrollTop=y}));on('go',enter)}
 const esc=t=>String(t).replace(/[&<>"']/g,m=>`&#${m.charCodeAt(0)};`);
 const whenText=t=>{if(!t)return'';const d=new Date(t),z=n=>String(n).padStart(2,'0');return`${d.getMonth()+1}/${d.getDate()}<br>${z(d.getHours())}:${z(d.getMinutes())}`};
@@ -621,7 +637,7 @@ async function rankSheet(mine){
  const me=box.querySelector('.me');if(me)me.scrollIntoView({block:'center'})}
 function practiceSheet(){
  sheet(`<h2>연습 모드</h2><p>목표를 못 채워도 계속할 수 있어요. 순위에는 올라가지 않아요. 해 보고 싶은 날을 고르세요.</p><div class="days">${[1,3,5,7,9].map(n=>`<button id="p${n}">${n}일차<small>${areaOf(n).name}</small></button>`).join('')}</div><button class="alt" id="home">처음 화면으로</button>`);
- for(const n of[1,3,5,7,9])on('p'+n,()=>{run={...newRun(),stage:n,wallet:10000,test:true};enter()});on('home',titleSheet)}
+ for(const n of[1,3,5,7,9])on('p'+n,()=>{run={...newRun(),stage:n,wallet:10000,defuse:1,test:true};enter()});on('home',titleSheet)}
 function overSheet(short){sheet(`<h2>아쉬워요, ${won(short)} 모자랐어요</h2><p>큰 돌은 피하고, 비싼 것부터 노려 보세요.</p><button class="big" id="go">새로 시작</button><button class="alt" id="home">처음 화면으로</button>`);
  on('go',()=>{run=newRun();enter()});on('home',titleSheet)}
 function enter(){if(run.stage%2!==1)return startStage();const z=zone(run.stage),fresh=mode!=='shop';mode='intro';if(fresh)items=[];
@@ -634,14 +650,15 @@ function pauseGame(){if(mode!=='play')return;mode='pause';sheet('<h2>잠시 멈�
 cv.addEventListener('pointerdown',e=>{e.preventDefault();audio();fire()});
 addEventListener('pointerdown',audio,true); // 첫 터치부터 녹음 효과음이 나도록 미리 불러온다
 on('pause',pauseGame);
-addEventListener('keydown',e=>{if(e.repeat)return;if(mode==='play'){if(e.code==='Space'||e.code==='ArrowDown'){if(e.target.tagName==='BUTTON')e.target.blur();e.preventDefault();audio();fire()}else if(e.code==='KeyP'||e.code==='Escape')pauseGame()}});
+$('tool').onpointerdown=e=>{e.preventDefault();audio();swap()};$('tool').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();swap()}};
+addEventListener('keydown',e=>{if(e.repeat)return;if(mode==='play'){if(e.code==='KeyX')return swap();if(e.code==='Space'||e.code==='ArrowDown'){if(e.target.tagName==='BUTTON')e.target.blur();e.preventDefault();audio();fire()}else if(e.code==='KeyP'||e.code==='Escape')pauseGame()}});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){pauseGame();drillSound();ac&&ac.suspend()}else ac&&ac.resume().catch(()=>{})});
 function resize(){const b=$('game').getBoundingClientRect();if(!b.width||!b.height)return;const ow=W,ohw=FIELD.hw,oh=FIELD.h;
  S=Math.min(b.width/380,b.height/BASE.h);W=b.width/S;H=b.height/S;D=Math.min(2,devicePixelRatio||1);cv.width=Math.round(b.width*D);cv.height=Math.round(b.height*D);
  const tall=b.height>b.width;FIELD.hw=tall?clamp(W/2-6,BASE.hw,300):BASE.hw;FIELD.h=tall?clamp(H,BASE.h,1000):BASE.h;
  spread(ohw,oh,ow/2);for(const q of[...parts,...pops])q.x+=(W-ow)/2;
  // 두더지를 가리지 않도록 간판도 그림과 같은 비율로 줄인다
- $('hud').style.zoom=b.height<520&&b.width>b.height?1:clamp(S,.76,1.2);$('game').style.setProperty('--ground',(GY+14)*S+'px');paintBg();if(mode==='title'&&$('panel').className==='menu')clearBehind()}
+ $('hud').style.zoom=b.height<520&&b.width>b.height?1:clamp(S,.76,1.2);$('tool').style.left=Math.min(b.width-58,b.width/2+138*S)+'px';$('game').style.setProperty('--ground',(GY+14)*S+'px');paintBg();if(mode==='title'&&$('panel').className==='menu')clearBehind()}
 new ResizeObserver(resize).observe($('game'));
 
 titleSheet();loadArt();visit();
