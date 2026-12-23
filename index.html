@@ -68,21 +68,25 @@ button:disabled{opacity:.45;cursor:default}
 .dex canvas{width:36px;height:36px;display:block;margin:auto}
 .dex .no canvas{filter:brightness(0);opacity:.25}
 .shop{display:grid;gap:7px}
-.shop button{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;text-align:left;background:#f4ece4;padding:7px 12px;line-height:1.25}
-.shop small{font-size:14px;grid-column:1}
-.shop b{font-weight:400;grid-area:1/2/3/3;background:var(--gold);border-radius:9px;padding:5px 10px}
+.shop button{display:grid;grid-template-columns:50px 1fr auto;gap:0 10px;align-items:center;text-align:left;background:#f4ece4;padding:7px 12px;line-height:1.25}
+.shop button>img{grid-area:1/1/3/2}.shop span{grid-column:2;align-self:end}.shop small{font-size:14px;grid-column:2;align-self:start}
+.shop b{font-weight:400;grid-area:1/3/3/4;display:flex;align-items:center;gap:4px;white-space:nowrap;background:var(--gold);border-radius:9px;padding:5px 10px}
 .shop .own b{background:#1f8f4d;color:#fff}
 .shop .own{opacity:1}
 #panel h3{margin:14px 0 6px;font-weight:400;font-size:21px}
 .sum{font-size:19px}
+#panel .purse{display:flex;align-items:center;justify-content:center;gap:9px;margin:6px 0 12px;font-size:36px;line-height:1.1}.purse b{font-weight:400}
 #nm{display:block;width:100%;font:inherit;font-size:20px;color:inherit;border:2px solid #d8c6b5;border-radius:12px;padding:10px 12px;margin-top:4px;user-select:text;-webkit-user-select:text}
 .two,.days{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
 .two button,.days button{background:#eee3d8;padding:6px;line-height:1.25}.days small{display:block;font-size:14px}
 #msg{margin:6px 0 0!important;min-height:1.4em;font-size:15px}
-.rank{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:5px;align-content:start;max-height:52vh;overflow:auto}
-.rank li.msg{display:block}
-.rank li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;background:#f4ece4;border-radius:11px;padding:6px 12px;line-height:1.25}
-.rank li.me{background:#ffe7a3}.rank i{font-style:normal;font-size:20px}.rank b{font-weight:400;text-align:right}.rank small{display:block;font-size:13px;opacity:.75}
+.rank{margin-top:8px;max-height:52vh;overflow:auto}.rank p{margin:10px 0}
+.rank table{width:100%;border-collapse:separate;border-spacing:0 4px;font-size:16px;line-height:1.15}
+.rank th{position:sticky;top:0;background:#fff;font-weight:400;font-size:13px;padding:3px 4px;z-index:1}
+.rank td{background:#f4ece4;padding:7px 4px;text-align:center;white-space:nowrap}
+.rank td:first-child{border-radius:10px 0 0 10px;width:34px;font-size:18px}.rank td:last-child{border-radius:0 10px 10px 0}
+.rank .m{font-size:25px;line-height:1}.rank .w{font-size:12px;line-height:1.2}.rank .r{text-align:right}
+.rank .me td{background:#ffe7a3}
 .new{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
 .new li{display:grid;grid-template-columns:56px 1fr;gap:0 12px;align-items:center;background:#f4ece4;border-radius:12px;padding:8px 12px;line-height:1.3}
 .new canvas{width:52px;height:52px;grid-row:span 2}.new small{font-size:15px}
@@ -175,7 +179,7 @@ const LBBADW=['시발','씨발','씹','병신','븅신','좆','존나','졸라�
 const lbNorm2=v=>String(v||'').toLowerCase().replace(/[^가-힣ㄱ-ㅎa-z]/g,'').replace(/(.)\1+/g,'$1');
 const lbNorm=v=>{const m={'0':'o','1':'i','3':'e','4':'a','5':'s','7':'t','@':'a','$':'s','!':'i'};return String(v||'').toLowerCase().replace(/[0134578@$!]/g,c=>m[c]).replace(/[^가-힣ㄱ-ㅎa-z]/g,'').replace(/(.)\1+/g,'$1')};
 const lbBad=n=>{const a=lbNorm(n),b=lbNorm2(n);return LBBADW.some(w=>{const x=lbNorm2(w);return a.includes(lbNorm(w))||b.includes(x)})};
-const cleanName=v=>(v||'').replace(/[<>&"'`\\\/]+/g,'').replace(/\s+/g,' ').trim().slice(0,8);
+const cleanName=v=>(v||'').replace(/[<>&"'`\\\/]+/g,'').replace(/\s+/g,' ').trim().slice(0,5);
 const lbSend=(url,body)=>fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(8000)});
 // score 하나로 줄을 세운다: 통과한 날이 먼저, 같으면 캔 금액
 async function lbPost(name,r){
@@ -494,31 +498,31 @@ function clearBehind(){const g=$('game').getBoundingClientRect(),R=[...document.
 // 지금까지 모은 보물
 function dexSheet(){sheet(`<h2>내 보물</h2><ul class="dex">${DEX.filter(k=>!shut.includes(k)).map(k=>`<li class="${save.dex[k]?'':'no'}"><canvas width="88" height="88" data-k="${k}"></canvas>${save.dex[k]?KIND[k].name+'<br>'+save.dex[k]+'개':'?'}</li>`).join('')}</ul><button class="big" id="home">처음 화면으로</button>`);paintDex();on('home',titleSheet)}
 const SHOP=[
- {id:'motor',n:()=>`힘센 모터 ${run.motor+1}단계`,d:'감아올리는 힘이 계속 20% 세져요',p:()=>1500+run.motor*1200,own:()=>run.motor>=6,buy:()=>run.motor++},
- {id:'laser',n:()=>'조준 레이저',d:'다음 날 날아갈 길이 보여요',p:()=>900,own:()=>run.laser,buy:()=>run.laser=true},
- {id:'polish',n:()=>'돌 광택제',d:'다음 날 돌 값이 8배가 돼요',p:()=>700,own:()=>run.polish,buy:()=>run.polish=true}];
+ {id:'motor',n:()=>`힘센 모터 ${run.motor+1}단계`,d:'계속 20% 빨라져요',p:()=>1500+run.motor*1200,own:()=>run.motor>=6,buy:()=>run.motor++},
+ {id:'laser',n:()=>'조준 레이저',d:'다음 날 길이 보여요',p:()=>900,own:()=>run.laser,buy:()=>run.laser=true},
+ {id:'polish',n:()=>'돌 광택제',d:'다음 날 돌 값 8배',p:()=>700,own:()=>run.polish,buy:()=>run.polish=true}];
 function shopSheet(done,bonus){
- sheet(`<h2>${run.test?`연습 ${done}일차 끝`:`${done}일차 통과!`}</h2><p class="sum">${won(earned)} 캐고 남은 시간 보너스 ${won(bonus)}. 지갑에 ${won(run.wallet)}</p><div class="shop">${SHOP.map(s=>{const o=s.own();return`<button id="b-${s.id}" class="${o?'own':''}" ${o||run.wallet<s.p()?'disabled':''}><span>${s.n()}</span><small>${s.d}</small><b>${o?'준비됨':won(s.p())}</b></button>`}).join('')}</div><button class="big" id="go">${run.stage}일차 시작 (${areaOf(run.stage).name})</button>`);
+ sheet(`<h2>${run.test?`연습 ${done}일차 끝`:`${done}일차 통과!`}</h2><p class="purse"><img src="img/coin.png" width="44" height="44" alt="내 지갑"><b>${won(run.wallet)}</b></p><div class="shop">${SHOP.map(s=>{const o=s.own();return`<button id="b-${s.id}" class="${o?'own':''}" ${o||run.wallet<s.p()?'disabled':''}><img src="img/shop-${s.id}.png" width="50" height="50" alt=""><span>${s.n()}</span><small>${s.d}</small><b>${o?'준비됨':`<img src="img/coin.png" width="18" height="18" alt="">${s.p().toLocaleString('ko-KR')}`}</b></button>`}).join('')}</div><button class="big" id="go">${run.stage}일차 시작 (${areaOf(run.stage).name})</button>`);
  SHOP.forEach(s=>on('b-'+s.id,()=>{if(s.own()||run.wallet<s.p())return;run.wallet-=s.p();s.buy();sfx.buy();keep();const y=$('panel').scrollTop;shopSheet(done,bonus);$('panel').scrollTop=y}));on('go',enter)}
 const esc=t=>String(t).replace(/[&<>"']/g,m=>`&#${m.charCodeAt(0)};`);
-const dayText=t=>{if(!t)return'';const d=new Date(t);return`${d.getMonth()+1}월 ${d.getDate()}일`};
+const whenText=t=>{if(!t)return'';const d=new Date(t),z=n=>String(n).padStart(2,'0');return`${d.getMonth()+1}/${d.getDate()}<br>${z(d.getHours())}:${z(d.getMinutes())}`};
 function recordSheet(){const r=save.pending;
- sheet(`<h2>${r.day+1}일차에서 멈췄어요</h2><p class="sum">${r.day}일 통과, 모두 ${won(r.money)}. 마지막 날 목표까지 ${won(r.short)} 모자랐어요.</p><label for="nm">별명 (모두에게 보여요)</label><input id="nm" maxlength="8" autocomplete="off" placeholder="8글자까지" value="${esc(save.name)}"><p id="msg" role="status"></p><button class="big" id="reg">순위에 올리기</button><button class="alt" id="home">올리지 않고 처음 화면으로</button>`);
+ sheet(`<h2>${r.day+1}일차에서 멈췄어요</h2><p class="sum">${r.day}일 통과, 모두 ${won(r.money)}. 마지막 날 목표까지 ${won(r.short)} 모자랐어요.</p><label for="nm">닉네임 (모두에게 보여요)</label><input id="nm" maxlength="5" autocomplete="off" placeholder="5글자까지" value="${esc(save.name.slice(0,5))}"><p id="msg" role="status"></p><button class="big" id="reg">순위에 올리기</button><button class="alt" id="home">올리지 않고 처음 화면으로</button>`);
  let busy=false;
  const add=async()=>{const name=cleanName($('nm').value);if(busy)return;
-  if(!name||lbBad(name)){$('msg').textContent=name?'다른 별명을 써 주세요':'별명을 적어 주세요';return}
+  if(!name||lbBad(name)){$('msg').textContent=name?'다른 닉네임을 써 주세요':'닉네임을 적어 주세요';return}
   busy=true;$('reg').disabled=true;$('msg').textContent='올리는 중…';
   try{const id=await lbPost(name,r);save.name=name;save.pending=null;store();sfx.buy();rankSheet(id)}
   catch(e){busy=false;if($('reg')){$('reg').disabled=false;$('msg').textContent='지금은 올릴 수 없어요. 잠시 뒤 다시 눌러 주세요.'}}};
  on('reg',add);$('nm').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)add()};
  on('home',()=>{save.pending=null;store();titleSheet()})}
 async function rankSheet(mine){
- sheet(`<h2>순위 100위</h2><ol class="rank" id="rk"><li class="msg">불러오는 중…</li></ol><button class="big" id="go">새로 시작</button><button class="alt" id="home">처음 화면으로</button>`);
+ sheet(`<h2>순위 100위</h2><div class="rank" id="rk"><p>불러오는 중…</p></div><button class="big" id="go">새로 시작</button><button class="alt" id="home">처음 화면으로</button>`);
  on('go',()=>{run=newRun();enter()});on('home',titleSheet);
  const box=$('rk');let a;
- try{a=await lbTop()}catch(e){box.innerHTML='<li class="msg">순위를 불러올 수 없어요</li>';return}
- box.innerHTML=a.length?a.map((q,i)=>`<li class="${q.id===mine?'me':''}"><i>${i+1}</i><span>${esc(lbBad(q.name)?'익명':q.name)}<small>${dayText(q.at)}</small></span><b>${q.day}일 통과<small>${won(q.money)}</small></b></li>`).join(''):'<li class="msg">아직 기록이 없어요. 첫 번째가 되어 보세요!</li>';
- const me=box.querySelector('.me');if(me)box.scrollTop=me.offsetTop-box.offsetTop-60}
+ try{a=await lbTop()}catch(e){box.innerHTML='<p>순위를 불러올 수 없어요</p>';return}
+ box.innerHTML=a.length?`<table><thead><tr><th>순위</th><th>닉네임</th><th>일시</th><th class="r">금액</th><th>일차</th></tr></thead><tbody>${a.map((q,i)=>`<tr class="${q.id===mine?'me':''}"><td class="${i<3?'m':''}">${['🥇','🥈','🥉'][i]||i+1}</td><td>${esc(lbBad(q.name)?'익명':q.name)}</td><td class="w">${whenText(q.at)}</td><td class="r">${won(q.money)}</td><td>${q.day}일</td></tr>`).join('')}</tbody></table>`:'<p>아직 기록이 없어요. 첫 번째가 되어 보세요!</p>';
+ const me=box.querySelector('.me');if(me)me.scrollIntoView({block:'center'})}
 function practiceSheet(){
  sheet(`<h2>연습 모드</h2><p>목표를 못 채워도 계속할 수 있어요. 순위에는 올라가지 않아요. 해 보고 싶은 날을 고르세요.</p><div class="days">${[1,3,5,7,9].map(n=>`<button id="p${n}">${n}일차<small>${areaOf(n).name}</small></button>`).join('')}</div><button class="alt" id="home">처음 화면으로</button>`);
  for(const n of[1,3,5,7,9])on('p'+n,()=>{run={...newRun(),stage:n,wallet:10000,test:true};enter()});on('home',titleSheet)}
