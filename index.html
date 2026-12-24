@@ -162,7 +162,7 @@ function tone(f,d,type='square',v=.06,at=0,to){if(save.mute||!ac)return;const t=
 function noise(d,v,fq){if(save.mute||!ac)return;const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length)**2;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=fq;g.gain.value=v;s.connect(f).connect(g).connect(ac.destination);s.start()}
 // 녹음한 효과음. 못 불러오면(파일로 바로 열었을 때 등) 합성음으로 대신한다
 const SND={},raw={},loops={};
-for(const n of['launch','chain1','chain2','winch','gold','gem','copper','stone','coin','jackpot'])raw[n]=fetch(`snd/${n}.mp3`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+for(const n of['launch','chain1','chain2','winch','gold','gem','copper','stone','coin','jackpot','tick'])raw[n]=fetch(`snd/${n}.mp3`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
 let decoding=false;
 function loadSounds(){if(decoding||!ac)return;decoding=true;
  for(const n in raw)raw[n].then(b=>b&&ac.decodeAudioData(b,buf=>{
@@ -183,7 +183,7 @@ function drillSound(){const kind=mode==='play'&&!save.mute?(drill.s==='down'?'do
  else if(kind==='up')for(const p of loops.list)p.s.playbackRate.value=rate}
 const sfx={defuse:()=>{tone(880,.06,'square',.06);tone(1320,.1,'triangle',.12,.07);tone(1760,.16,'triangle',.1,.15)},catch:()=>tone(330,.09,'square',.05),stone:()=>tone(120,.16,'square',.07),empty:()=>tone(200,.18,'triangle',.08,0,110),
  cash:b=>{if(play(b?'jackpot':'coin',b?.7:.6))return;[660,880,1100,1320].slice(0,b?4:2).forEach((f,i)=>tone(f,.13,'triangle',.11,i*.07))},boom:(s=1)=>{noise(.45+s*.25,.4+s*.13,900-s*200);tone(100-s*15,.35+s*.2,'sine',.25,0,28)},
- tick:()=>tone(900,.05,'square',.04),win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,'triangle',.12,i*.12)),lose:()=>[392,330,262].forEach((f,i)=>tone(f,.28,'triangle',.11,i*.2)),buy:()=>tone(700,.12,'triangle',.1,0,1100)};
+ tick:()=>play('tick',.55)||tone(900,.05,'square',.04),win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,'triangle',.12,i*.12)),lose:()=>[392,330,262].forEach((f,i)=>tone(f,.28,'triangle',.11,i*.2)),buy:()=>tone(700,.12,'triangle',.1,0,1100)};
 
 /* ---------- 순위 게시판 (Firebase Firestore, 붕어빵 타이쿤과 같은 프로젝트) ---------- */
 const LB={pid:'mole-mine',key:'AIzaSyBPP49eqRz16Iix8azzoH3mW0OQfwdyUOk',col:'scores_mole'};
@@ -377,7 +377,7 @@ function step(dt){
 
 /* ---------- 그림 파일: 없거나 아직 안 불러왔으면 코드 그림으로 대신한다 ---------- */
 const IMG={};
-const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','head-drill','head-claw','head-def1.webp','head-def2.webp','head-def3.webp','rig-deck.webp','mole-crank.webp','mole-cheer.webp','mole-sad.webp','chain','shop-motor','motor1.webp','motor2.webp','motor3.webp','motor4.webp','motor5.webp','motor6.webp','tnt0','tnt1','tnt2','sky1.jpg','sky2.jpg','sky3.jpg','sky4.jpg','sky5.jpg','soil1.jpg','soil2.jpg','soil3.jpg','soil4.jpg','soil5.jpg',
+const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','head-drill','head-claw','head-def1.webp','head-def2.webp','head-def3.webp','rig-base.webp','rig-bare.webp','mole-crank.webp','mole-cheer.webp','mole-sad.webp','chain','winch1.webp','winch2.webp','winch3.webp','winch4.webp','winch5.webp','winch6.webp','tnt0','tnt1','tnt2','sky1.jpg','sky2.jpg','sky3.jpg','sky4.jpg','sky5.jpg','soil1.jpg','soil2.jpg','soil3.jpg','soil4.jpg','soil5.jpg',
  'potato','worm','mask','scorpion','tusk','ice','ice2','ruby','egg','magma1.webp','magma2.webp','magma3.webp','magma4.webp','magma5.webp','magma6.webp','star','alien'];
 // 하늘과 땅속 그림이 둘 다 위 목록에 있는 지역만 열린다. 예) sky4.jpg 와 soil4.jpg 를 넣으면 화산 지대가 열린다
 const OPEN=AREAS.map((_,i)=>i).filter(i=>FILES.includes(`sky${i+1}.jpg`)&&FILES.includes(`soil${i+1}.jpg`));
@@ -491,11 +491,11 @@ function bore(end=drill.l){const o=O(),sn=Math.sin(drill.a),cs=Math.cos(drill.a)
 function ell(x,y,a,b,col,rot=0){c.fillStyle=col;c.beginPath();c.ellipse(x,y,a,b,rot,0,TAU);c.fill()}
 // 권양기: 그림(920×770) 안에서 도르래 중심은 (465,451). 게임에서는 0.228배로, 도르래를 드릴의 축에 맞춘다
 const RF=.228,RX=465,RY=451;
-// 발판을 양옆으로 넓힌 만큼(EX) 그림의 왼쪽 끝이 -EL에서 시작한다
-const EX=109.5,EL=EX+62/.8217; // EL: 모터 자리를 위해 왼쪽은 더 넓다
-function rigPart(x,y,w,h,R=IMG['rig-deck']){const k=R.width/(920+EX+EL),o=O();c.drawImage(R,(x+EL)*k,y*k,w*k,h*k,o.x+(x-RX)*RF,o.y+(y-RY)*RF,w*RF,h*RF)}
+// EX: 흔들리는 드릴이 다리와 겹치지 않게 작업대를 양옆으로 넓힌 만큼. 그림의 왼쪽 끝이 -EX다
+const EX=36/.8217;
+function rigPart(x,y,w,h,R=IMG['rig-base']){const k=R.width/(920+EX*2),o=O();c.drawImage(R,(x+EX)*k,y*k,w*k,h*k,o.x+(x-RX)*RF,o.y+(y-RY)*RF,w*RF,h*RF)}
 const heavy=()=>drill.s==='up'&&!!drill.load; // 무엇이든 끌어올리는 동안은 힘쓰는 자세
-function rig(){const o=O();if(IMG['rig-deck']){c.imageSmoothingQuality='high';const pose=!heavy()&&(cheer>0?IMG['mole-cheer']:sad>0?IMG['mole-sad']:null);rigPart(-EL,0,920+EX+EL,770);engine();if(pose){const m=1/.8217;c.drawImage(pose,o.x+(420*m-RX)*RF,o.y-RY*RF,pose.width*m*RF,pose.height*m*RF)}else mole();return}
+function rig(){const o=O();if(IMG['rig-base']){c.imageSmoothingQuality='high';const pose=!heavy()&&(cheer>0?IMG['mole-cheer']:sad>0?IMG['mole-sad']:null);const n=level6();rigPart(-EX,0,920+EX*2,770,n?IMG['rig-bare']:undefined);if(n)winch(n);if(pose){const m=1/.8217;c.drawImage(pose,o.x+(420*m-RX)*RF,o.y-RY*RF,pose.width*m*RF,pose.height*m*RF)}else mole();return}
  c.strokeStyle='#8a552b';c.lineWidth=9;c.lineCap='round';c.beginPath();c.moveTo(o.x-95,GY);c.lineTo(o.x-55,o.y-60);c.lineTo(o.x+55,o.y-60);c.lineTo(o.x+95,GY);c.moveTo(o.x-70,o.y-12);c.lineTo(o.x+70,o.y-12);c.stroke()}
 // 손잡이를 돌리는 두더지. 그림 한 장에 네 동작씩 두 줄(편한 표정, 힘쓰는 표정)이 있다. 손잡이는 주먹 자리에 맞춰 그린다
 // GRIP: 동작마다 먼 주먹과 가까운 주먹의 자리 (두 발 가운데 바닥이 원점, 그림 픽셀)
@@ -507,7 +507,7 @@ function mole(){const m=IMG['mole-crank'],o=O();if(!m)return;const X=x=>o.x+(x-R
  ell(hx,hy,3.6,3.9,'#1f1512');ell(hx,hy,2.5,2.8,'#7d7670');
  const u=MF*RF,shake=row&&!calm?Math.sin(clock*40)*.35:0;c.imageSmoothingQuality='high';c.drawImage(m,n*w,row*h,w,h,X(FX)-190*u+shake,Y(FY)-338*u,330*u,344*u)}
 // 도르래를 쇠사슬 위에 한 번 더 그려서 사슬이 도르래에서 나오게 한다
-function pulley(){const o=O();if(!IMG['rig-deck'])return ell(o.x,o.y,7,7,'#2b3238');
+function pulley(){const o=O();if(!IMG['rig-base'])return ell(o.x,o.y,7,7,'#2b3238');
  const X=x=>o.x+(x-RX)*RF,Y=y=>o.y+(y-RY)*RF;c.save();c.beginPath();c.ellipse(o.x,o.y,61*RF,65*RF,0,0,TAU);c.clip();rigPart(401,383,130,136);
  // 바퀴살: 비스듬히 보이는 바퀴라 납작한 타원을 따라 돈다. 사슬이 풀리면 앞으로, 감기면 거꾸로
  const cx=X(476),cy=Y(454.7),rx=38.7*RF,ry=47*RF,a=drill.l*.04;ell(cx,cy,rx,ry,'#2a2321');c.beginPath();c.ellipse(cx,cy,rx,ry,0,0,TAU);c.clip();
@@ -515,11 +515,17 @@ function pulley(){const o=O();if(!IMG['rig-deck'])return ell(o.x,o.y,7,7,'#2b323
  ell(cx-1,cy,4.4,5,'#140d0b');ell(cx-1,cy,3.4,4,'#6d6661');
  // 바퀴 앞의 쇠 받침은 돌지 않는다
  c.beginPath();c.rect(X(464),Y(375),31*RF,77*RF);c.ellipse(X(479.5),Y(452),15.5*RF,16.5*RF,0,0,TAU);c.clip();rigPart(464,375,31,94);c.restore()}
-// 모터: 단계가 오를수록 발판 위의 기계가 바뀐다 (단계별 그림 motor1~6이 없으면 상점 그림을 점점 크게)
-function engine(){const n=Math.min(6,run?run.motor:0);if(!n||mode==='title')return;const own=IMG['motor'+n],m=own||IMG['shop-motor'];if(!m)return;
- const o=O(),w=(own?m.width/215*268:150+n*12)*RF,h=w*m.height/m.width,on=drill.s==='up'&&!calm,x=o.x+(118-RX)*RF,y=o.y+(291-RY)*RF;
- c.save();c.globalAlpha=.3;ell(x,y-6,w*.47,6.5,'#2a1206');c.restore(); // 판에 닿은 그림자
- c.drawImage(m,x-w/2+(on?Math.sin(clock*70)*.5:0),y-h+(on?Math.sin(clock*90)*.4:0),w,h)}
+// 감는 기계: 힘을 올릴 때마다 두더지가 돌리는 기계 자체가 바뀐다 (0단계는 작업대 그림에 그려져 있는 나무 원통)
+// [그림에서 왼쪽 받침 끝, 오른쪽 받침 끝, 받침 바닥]과 [연기·불꽃·번개가 나오는 자리들]
+const WIN=[0,[[18,371,252],[]],[[11,369,303],[[75,4]]],[[25,385,320],[[85,4],[130,24]]],[[21,383,303],[]],[[27,390,319],[[67,18],[173,18]]],[[78,442,334],[[96,74]]]];
+const level6=()=>{const n=mode==='title'||!run?0:Math.min(6,run.motor);return n&&IMG['winch'+n]&&IMG['rig-bare']?n:0};
+function winch(n){const m=IMG['winch'+n],o=O(),[[l,r,b],at]=WIN[n],k=355.4*RF/(r-l),on=drill.s==='up'&&!calm,x=o.x+(260.4-RX)*RF-l*k+(on?Math.sin(clock*70)*.4:0),y=o.y+(302-RY)*RF-b*k+(on?Math.sin(clock*90)*.3:0);
+ c.drawImage(m,x,y,m.width*k,m.height*k);if(!on)return;c.save();
+ at.forEach(([ax,ay],j)=>{const px=x+ax*k,py=y+ay*k;
+  if(n<4)for(let i=0;i<4;i++){const t=(clock*1.5+i/4+j*.13)%1;c.globalAlpha=.7*(1-t);c.fillStyle=i%2?'#d8d2cb':'#f3eee8';c.beginPath();c.arc(px-t*t*12,py-2-t*20,1.8+t*4.6,0,TAU);c.fill()}
+  else if(n===6)for(let i=0;i<7;i++){const t=(clock*2.6+i/7)%1;c.globalAlpha=.85*(1-t);c.fillStyle=t<.3?'#fff2a8':t<.6?'#ffb02e':'#ff5a1f';c.beginPath();c.arc(px-3-t*30,py+Math.sin(i*2.4+clock*9)*(1+t*4),3.4*(1-t*.6),0,TAU);c.fill()}
+  else if(!j){const q=x+at[1][0]*k,z=Math.floor(clock*16);c.strokeStyle='#e6fbff';c.shadowColor='#4fb8ff';c.shadowBlur=6;c.lineWidth=1.3;c.beginPath();c.moveTo(px,py);for(let i=1;i<6;i++)c.lineTo(px+(q-px)*i/6,py-3+Math.sin(z*7.3+i*4.7)*6);c.lineTo(q,py);c.stroke()}});
+ c.restore()}
 // 두더지의 기분: 무거우면 땀, 좋으면 반짝임
 function mood(){const o=O(),x=o.x+(708-RX)*RF,y=o.y+(70-RY)*RF;
  if(heavy()){if(!calm)for(const i of[0,1,2]){const t=(clock*1.5+i/3)%1,d=i===1?-1:1;c.globalAlpha=1-t;ell(x+d*(17+t*13),y+6-Math.sin(t*2.6)*9+i*3,2,2.9,'#3fb4f5')}c.globalAlpha=1}
@@ -599,12 +605,12 @@ function dexSheet(){sheet(`<h2>내 보물</h2><ul class="dex">${DEX.filter(k=>!s
 // 안전 드릴: 단계만큼 큰 폭탄까지 해체한다 (1 작은 것, 2 중간, 3 큰 것). 전갈은 1단계부터 쫓아낸다
 const DEFUSE=[800,1500,2500],BOMB=['작은','중간','큰'];
 const SHOP=[
- {id:'motor',n:()=>run.motor>=6?'힘센 모터':`힘센 모터 ${run.motor+1}단계`,d:'계속 20% 빨라져요',p:()=>1500+run.motor*1200,own:()=>run.motor>=6,full:'최고 단계',buy:()=>run.motor++},
+ {id:'motor',n:()=>run.motor>=6?'힘센 기계':`힘센 기계 ${run.motor+1}단계`,d:'계속 20% 빨라져요',p:()=>1500+run.motor*1200,own:()=>run.motor>=6,full:'최고 단계',buy:()=>run.motor++},
  {id:'laser',n:()=>'조준 레이저',d:'날아갈 길이 계속 보여요',p:()=>2000,own:()=>run.laser,full:'적용 중',buy:()=>run.laser=true},
  {id:'polish',n:()=>run.polish>=POLISH?'돌 광택제':`돌 광택제 ${+run.polish+1}단계`,get d(){return run.polish>=POLISH?`돌 값 ${stoneX()}배`:`돌 값 ${stoneX()}배 → ${stoneX(+run.polish+1)}배`},p:()=>700+run.polish*500,own:()=>run.polish>=POLISH,full:'최고 단계',buy:()=>run.polish=+run.polish+1},
  {id:'defuse',n:()=>run.defuse>=3?'안전 드릴':`안전 드릴 ${run.defuse+1}단계`,get d(){return run.defuse>=3?'모든 폭탄과 전갈을 치워요':run.defuse?`${BOMB[run.defuse]} 폭탄까지 치워요`:'작은 폭탄과 전갈을 치워요'},p:()=>DEFUSE[run.defuse],own:()=>run.defuse>=3,full:'최고 단계',buy:()=>run.defuse++}];
 function shopSheet(done,bonus){
- sheet(`<h2>${run.test?`연습 ${done}일차 끝`:`${done}일차 통과!`}</h2><p class="purse"><img src="img/coin.png" width="44" height="44" alt="내 지갑"><b>${won(run.wallet)}</b></p><div class="shop">${SHOP.map(s=>{const o=s.own();return`<button id="b-${s.id}" class="${o?'own':''}" ${o||run.wallet<s.p()?'disabled':''}><img src="img/${s.id==='motor'?`motor${Math.min(6,run.motor+1)}.webp`:s.id==='defuse'?`shop-defuse${Math.min(3,run.defuse+1)}.webp`:`shop-${s.id}.png`}" width="50" height="50" style="object-fit:contain" alt=""><span>${s.n()}</span><small>${s.d}</small><b>${o?s.full:`<img src="img/coin.png" width="18" height="18" alt="">${s.p().toLocaleString('ko-KR')}`}</b></button>`}).join('')}</div><button class="big" id="go">${run.stage}일차 시작 (${areaOf(run.stage).name})</button>`);
+ sheet(`<h2>${run.test?`연습 ${done}일차 끝`:`${done}일차 통과!`}</h2><p class="purse"><img src="img/coin.png" width="44" height="44" alt="내 지갑"><b>${won(run.wallet)}</b></p><div class="shop">${SHOP.map(s=>{const o=s.own();return`<button id="b-${s.id}" class="${o?'own':''}" ${o||run.wallet<s.p()?'disabled':''}><img src="img/${s.id==='motor'?`winch${Math.min(6,run.motor+1)}.webp`:s.id==='defuse'?`shop-defuse${Math.min(3,run.defuse+1)}.webp`:`shop-${s.id}.png`}" width="50" height="50" style="object-fit:contain" alt=""><span>${s.n()}</span><small>${s.d}</small><b>${o?s.full:`<img src="img/coin.png" width="18" height="18" alt="">${s.p().toLocaleString('ko-KR')}`}</b></button>`}).join('')}</div><button class="big" id="go">${run.stage}일차 시작 (${areaOf(run.stage).name})</button>`);
  SHOP.forEach(s=>on('b-'+s.id,()=>{if(s.own()||run.wallet<s.p())return;run.wallet-=s.p();s.buy();sfx.buy();keep();const y=$('panel').scrollTop;shopSheet(done,bonus);$('panel').scrollTop=y}));on('go',enter)}
 const esc=t=>String(t).replace(/[&<>"']/g,m=>`&#${m.charCodeAt(0)};`);
 const whenText=t=>{if(!t)return'';const d=new Date(t),z=n=>String(n).padStart(2,'0');return`${d.getMonth()+1}/${d.getDate()}<br>${z(d.getHours())}:${z(d.getMinutes())}`};
