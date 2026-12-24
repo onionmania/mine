@@ -67,7 +67,7 @@ button:disabled{opacity:.45;cursor:default}
 @media (orientation:landscape) and (max-height:520px){#panel.menu{max-width:440px}#panel.menu h1 img{height:68px;width:auto;margin:auto}.menu .big{min-height:44px;margin-top:4px;font-size:20px}.menu .alt{margin-top:7px}.mini{margin-top:9px}}
 #panel{word-break:keep-all}
 #tool{position:absolute;top:max(4px,calc(var(--ground,240px) - 128px));left:calc(100% - 58px);width:54px;height:88px;padding:4px 0 3px;display:grid;justify-items:center;align-content:space-between;background:#2a1206b8;border:3px solid #a98a63;border-radius:14px;color:#ffe9c4;font-size:13px;line-height:1;touch-action:manipulation;box-shadow:none}
-#tool[hidden]{display:none}#tool img{width:14px;height:43px}#tool b{font-weight:400;font-size:13px;background:var(--gold);color:var(--ink);border-radius:99px;padding:2px 7px}
+#tool[hidden]{display:none}#tool img{width:36px;height:44px;object-fit:contain}#tool b{font-weight:400;font-size:13px;background:var(--gold);color:var(--ink);border-radius:99px;padding:2px 7px}
 #tool[aria-pressed=true]{background:#1f8f4de6;border-color:#c9ffd8;color:#fff}
 #panel p{margin:6px 0 12px}
 .big{width:100%;background:var(--gold);box-shadow:0 4px 0 #b97c00;font-size:21px;min-height:52px;margin-top:10px}
@@ -377,7 +377,7 @@ function step(dt){
 
 /* ---------- 그림 파일: 없거나 아직 안 불러왔으면 코드 그림으로 대신한다 ---------- */
 const IMG={};
-const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','head-drill','head-claw','head-def1.webp','head-def2.webp','head-def3.webp','claw-def1.webp','claw-def2.webp','claw-def3.webp','rig-wide.webp','mole-crank.webp','mole-cheer.webp','mole-sad.webp','chain','shop-motor','motor1.webp','motor2.webp','motor3.webp','motor4.webp','motor5.webp','motor6.webp','tnt0','tnt1','tnt2','sky1.jpg','sky2.jpg','sky3.jpg','sky4.jpg','sky5.jpg','soil1.jpg','soil2.jpg','soil3.jpg','soil4.jpg','soil5.jpg',
+const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','head-drill','head-claw','head-def1.webp','head-def2.webp','head-def3.webp','rig-wide.webp','mole-crank.webp','mole-cheer.webp','mole-sad.webp','chain','shop-motor','motor1.webp','motor2.webp','motor3.webp','motor4.webp','motor5.webp','motor6.webp','tnt0','tnt1','tnt2','sky1.jpg','sky2.jpg','sky3.jpg','sky4.jpg','sky5.jpg','soil1.jpg','soil2.jpg','soil3.jpg','soil4.jpg','soil5.jpg',
  'potato','worm','mask','scorpion','tusk','ice','ice2','ruby','egg','magma1.webp','magma2.webp','magma3.webp','magma4.webp','magma5.webp','magma6.webp','star','alien'];
 // 하늘과 땅속 그림이 둘 다 위 목록에 있는 지역만 열린다. 예) sky4.jpg 와 soil4.jpg 를 넣으면 화산 지대가 열린다
 const OPEN=AREAS.map((_,i)=>i).filter(i=>FILES.includes(`sky${i+1}.jpg`)&&FILES.includes(`soil${i+1}.jpg`));
@@ -531,10 +531,12 @@ function drawDrill(){const o=O(),a=drill.a,q=drill.load;
  if(mode==='play'&&run.laser&&drill.s==='swing'){c.save();c.strokeStyle='#ff4a3acc';c.lineWidth=2;c.setLineDash([7,8]);c.beginPath();c.moveTo(o.x+Math.sin(a)*(REST+8),o.y+Math.cos(a)*(REST+8));c.lineTo(o.x+Math.sin(a)*900,o.y+Math.cos(a)*900);c.stroke();c.restore()}
  c.save();c.translate(o.x,o.y);c.rotate(-a);const L=drill.l;
  // 갈아 끼운 모습: 빈 드릴이 올라오는 중이면 바로, 물건을 들고 있으면 내려놓는 순간 바뀐다 (값은 맞힐 때 끼운 드릴로 계산)
- const dt=run&&run.defuse&&(drill.s==='swing'||drill.s==='up'&&!drill.load?tool:drill.tool)?run.defuse:0,D0=dt&&IMG['head-def'+dt]||IMG['head-drill'],C0=dt&&IMG['claw-def'+dt]||IMG['head-claw'],H=64,top=L+4-H;
+ const dt=run&&run.defuse&&(drill.s==='swing'||drill.s==='up'&&!drill.load?tool:drill.tool)?run.defuse:0,D0=dt&&IMG['head-def'+dt]||IMG['head-drill'],C0=IMG['head-claw'],H=64,top=L+4-H;
  chain(top+4);c.imageSmoothingQuality='high';
  if(D0&&C0){
-  if(q){const cut=C0.height*357/642,k=clamp(q.r*2.5,32,74),y=top+H*357/676,w=H*404/676;
+  if(q&&dt&&IMG['head-def'+dt]){const w=D0.width*H/D0.height; // 안전 드릴은 집게가 달려 있어 그 모습 그대로 집는다
+   c.save();c.translate(0,L+2+q.r*.72);c.rotate(a);drawItem(q,0,0);c.restore();c.drawImage(D0,-w/2,top,w,H)}
+  else if(q){const cut=C0.height*357/642,k=clamp(q.r*2.5,32,74),y=top+H*357/676,w=H*404/676;
    c.save();c.translate(0,y+k*155/404+q.r*.12);c.rotate(a);drawItem(q,0,0);c.restore();
    c.drawImage(C0,0,cut,C0.width,C0.height-cut,-k/2,y-2,k,(C0.height-cut)*k/C0.width);
    c.drawImage(C0,0,0,C0.width,cut+2,-w/2,top,w,(y-top)*(cut+2)/cut)}
