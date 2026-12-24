@@ -201,14 +201,14 @@ async function lbPost(name,r){
  let res=r.tries?await send({...fields,hits:int(r.hits),tries:int(r.tries)}):await send(fields);
  if(res.status===403&&r.tries)res=await send(fields); // 새 항목을 받지 않는 예전 보안 규칙이면 성공률 없이 올린다
  if(!res.ok)throw new Error(res.status);return(await res.json()).name}
-// 접속자수: 한 기기를 하루에 한 번만 센다. 배포 주소에서만 세고, 다른 곳에서는 읽기만 한다
+// 접속수: 게임을 열 때마다 센다 (같은 기기도 매번). 배포 주소에서만 세고, 다른 곳에서는 읽기만 한다
 const VIS=k=>'/visits/mole_'+k;let vis=null;
 const visText=()=>vis?`Today <b>${vis.d.toLocaleString('ko-KR')}</b> · Total <b>${vis.t.toLocaleString('ko-KR')}</b>`:'';
 async function visit(){const day=new Date(Date.now()+9*36e5).toISOString().slice(0,10).replace(/-/g,''),paint=()=>{const e=document.getElementById('vis');if(e)e.innerHTML=visText()};
  try{const o=JSON.parse(localStorage.getItem('mole-visit2')||'null');if(o&&o.day===day&&o.t>0)vis={t:+o.t,d:+o.d}}catch(e){}
- const counted=!!vis;
+ paint(); // 새 숫자가 올 때까지 지난번 숫자를 보여 준다
  try{
-  if(!counted&&location.hostname==='onionmania.github.io'){
+  if(location.hostname==='onionmania.github.io'){
    const res=await lbSend(lbUrl(':commit'),{writes:['total','d'+day].map(k=>({transform:{document:`projects/${LB.pid}/databases/(default)/documents${VIS(k)}`,fieldTransforms:[{fieldPath:'n',increment:{integerValue:'1'}}]}}))});
    if(!res.ok)return;const w=(await res.json()).writeResults.map(x=>+x.transformResults[0].integerValue);vis={t:w[0],d:w[1]};
    try{localStorage.setItem('mole-visit2',JSON.stringify({day,...vis}))}catch(e){}
