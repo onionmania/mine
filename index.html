@@ -377,7 +377,7 @@ function step(dt){
 
 /* ---------- 그림 파일: 없거나 아직 안 불러왔으면 코드 그림으로 대신한다 ---------- */
 const IMG={};
-const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','head-drill','head-claw','head-def1.webp','head-def2.webp','head-def3.webp','rig-wide.webp','mole-crank.webp','mole-cheer.webp','mole-sad.webp','chain','shop-motor','motor1.webp','motor2.webp','motor3.webp','motor4.webp','motor5.webp','motor6.webp','tnt0','tnt1','tnt2','sky1.jpg','sky2.jpg','sky3.jpg','sky4.jpg','sky5.jpg','soil1.jpg','soil2.jpg','soil3.jpg','soil4.jpg','soil5.jpg',
+const FILES=['gold0','gold1','gold2','silver0','silver1','silver2','copper0','copper1','copper2','stone0','stone1','stone2','diamond','fossil','bag','beetle','head-drill','head-claw','head-def1.webp','head-def2.webp','head-def3.webp','rig-deck.webp','mole-crank.webp','mole-cheer.webp','mole-sad.webp','chain','shop-motor','motor1.webp','motor2.webp','motor3.webp','motor4.webp','motor5.webp','motor6.webp','tnt0','tnt1','tnt2','sky1.jpg','sky2.jpg','sky3.jpg','sky4.jpg','sky5.jpg','soil1.jpg','soil2.jpg','soil3.jpg','soil4.jpg','soil5.jpg',
  'potato','worm','mask','scorpion','tusk','ice','ice2','ruby','egg','magma1.webp','magma2.webp','magma3.webp','magma4.webp','magma5.webp','magma6.webp','star','alien'];
 // 하늘과 땅속 그림이 둘 다 위 목록에 있는 지역만 열린다. 예) sky4.jpg 와 soil4.jpg 를 넣으면 화산 지대가 열린다
 const OPEN=AREAS.map((_,i)=>i).filter(i=>FILES.includes(`sky${i+1}.jpg`)&&FILES.includes(`soil${i+1}.jpg`));
@@ -491,11 +491,11 @@ function bore(end=drill.l){const o=O(),sn=Math.sin(drill.a),cs=Math.cos(drill.a)
 function ell(x,y,a,b,col,rot=0){c.fillStyle=col;c.beginPath();c.ellipse(x,y,a,b,rot,0,TAU);c.fill()}
 // 권양기: 그림(920×770) 안에서 도르래 중심은 (465,451). 게임에서는 0.228배로, 도르래를 드릴의 축에 맞춘다
 const RF=.228,RX=465,RY=451;
-// 발판을 양옆으로 넓힌 만큼(EX) 그림의 왼쪽 끝이 -EX에서 시작한다
-const EX=109.5;
-function rigPart(x,y,w,h,R=IMG['rig-wide']){const k=R.width/(920+EX*2),o=O();c.drawImage(R,(x+EX)*k,y*k,w*k,h*k,o.x+(x-RX)*RF,o.y+(y-RY)*RF,w*RF,h*RF)}
+// 발판을 양옆으로 넓힌 만큼(EX) 그림의 왼쪽 끝이 -EL에서 시작한다
+const EX=109.5,EL=EX+62/.8217; // EL: 모터 자리를 위해 왼쪽은 더 넓다
+function rigPart(x,y,w,h,R=IMG['rig-deck']){const k=R.width/(920+EX+EL),o=O();c.drawImage(R,(x+EL)*k,y*k,w*k,h*k,o.x+(x-RX)*RF,o.y+(y-RY)*RF,w*RF,h*RF)}
 const heavy=()=>drill.s==='up'&&!!drill.load; // 무엇이든 끌어올리는 동안은 힘쓰는 자세
-function rig(){const o=O();if(IMG['rig-wide']){c.imageSmoothingQuality='high';const pose=!heavy()&&(cheer>0?IMG['mole-cheer']:sad>0?IMG['mole-sad']:null);rigPart(-EX,0,920+EX*2,770);engine();if(pose){const m=1/.8217;c.drawImage(pose,o.x+(420*m-RX)*RF,o.y-RY*RF,pose.width*m*RF,pose.height*m*RF)}else mole();return}
+function rig(){const o=O();if(IMG['rig-deck']){c.imageSmoothingQuality='high';const pose=!heavy()&&(cheer>0?IMG['mole-cheer']:sad>0?IMG['mole-sad']:null);rigPart(-EL,0,920+EX+EL,770);engine();if(pose){const m=1/.8217;c.drawImage(pose,o.x+(420*m-RX)*RF,o.y-RY*RF,pose.width*m*RF,pose.height*m*RF)}else mole();return}
  c.strokeStyle='#8a552b';c.lineWidth=9;c.lineCap='round';c.beginPath();c.moveTo(o.x-95,GY);c.lineTo(o.x-55,o.y-60);c.lineTo(o.x+55,o.y-60);c.lineTo(o.x+95,GY);c.moveTo(o.x-70,o.y-12);c.lineTo(o.x+70,o.y-12);c.stroke()}
 // 손잡이를 돌리는 두더지. 그림 한 장에 네 동작씩 두 줄(편한 표정, 힘쓰는 표정)이 있다. 손잡이는 주먹 자리에 맞춰 그린다
 // GRIP: 동작마다 먼 주먹과 가까운 주먹의 자리 (두 발 가운데 바닥이 원점, 그림 픽셀)
@@ -507,7 +507,7 @@ function mole(){const m=IMG['mole-crank'],o=O();if(!m)return;const X=x=>o.x+(x-R
  ell(hx,hy,3.6,3.9,'#1f1512');ell(hx,hy,2.5,2.8,'#7d7670');
  const u=MF*RF,shake=row&&!calm?Math.sin(clock*40)*.35:0;c.imageSmoothingQuality='high';c.drawImage(m,n*w,row*h,w,h,X(FX)-190*u+shake,Y(FY)-338*u,330*u,344*u)}
 // 도르래를 쇠사슬 위에 한 번 더 그려서 사슬이 도르래에서 나오게 한다
-function pulley(){const o=O();if(!IMG['rig-wide'])return ell(o.x,o.y,7,7,'#2b3238');
+function pulley(){const o=O();if(!IMG['rig-deck'])return ell(o.x,o.y,7,7,'#2b3238');
  const X=x=>o.x+(x-RX)*RF,Y=y=>o.y+(y-RY)*RF;c.save();c.beginPath();c.ellipse(o.x,o.y,61*RF,65*RF,0,0,TAU);c.clip();rigPart(401,383,130,136);
  // 바퀴살: 비스듬히 보이는 바퀴라 납작한 타원을 따라 돈다. 사슬이 풀리면 앞으로, 감기면 거꾸로
  const cx=X(476),cy=Y(454.7),rx=38.7*RF,ry=47*RF,a=drill.l*.04;ell(cx,cy,rx,ry,'#2a2321');c.beginPath();c.ellipse(cx,cy,rx,ry,0,0,TAU);c.clip();
@@ -517,7 +517,8 @@ function pulley(){const o=O();if(!IMG['rig-wide'])return ell(o.x,o.y,7,7,'#2b323
  c.beginPath();c.rect(X(464),Y(375),31*RF,77*RF);c.ellipse(X(479.5),Y(452),15.5*RF,16.5*RF,0,0,TAU);c.clip();rigPart(464,375,31,94);c.restore()}
 // 모터: 단계가 오를수록 발판 위의 기계가 바뀐다 (단계별 그림 motor1~6이 없으면 상점 그림을 점점 크게)
 function engine(){const n=Math.min(6,run?run.motor:0);if(!n||mode==='title')return;const own=IMG['motor'+n],m=own||IMG['shop-motor'];if(!m)return;
- const o=O(),w=(own?m.width/215*268:150+n*12)*RF,h=w*m.height/m.width,on=drill.s==='up'&&!calm,x=o.x+(120-RX)*RF,y=o.y+(291-RY)*RF;
+ const o=O(),w=(own?m.width/215*268:150+n*12)*RF,h=w*m.height/m.width,on=drill.s==='up'&&!calm,x=o.x+(118-RX)*RF,y=o.y+(291-RY)*RF;
+ c.save();c.globalAlpha=.3;ell(x,y-6,w*.47,6.5,'#2a1206');c.restore(); // 판에 닿은 그림자
  c.drawImage(m,x-w/2+(on?Math.sin(clock*70)*.5:0),y-h+(on?Math.sin(clock*90)*.4:0),w,h)}
 // 두더지의 기분: 무거우면 땀, 좋으면 반짝임
 function mood(){const o=O(),x=o.x+(708-RX)*RF,y=o.y+(70-RY)*RF;
