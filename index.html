@@ -162,7 +162,7 @@ function tone(f,d,type='square',v=.06,at=0,to){if(save.mute||!ac)return;const t=
 function noise(d,v,fq){if(save.mute||!ac)return;const b=ac.createBuffer(1,ac.sampleRate*d,ac.sampleRate),a=b.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=(Math.random()*2-1)*(1-i/a.length)**2;const s=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();s.buffer=b;f.type='lowpass';f.frequency.value=fq;g.gain.value=v;s.connect(f).connect(g).connect(ac.destination);s.start()}
 // 녹음한 효과음. 못 불러오면(파일로 바로 열었을 때 등) 합성음으로 대신한다
 const SND={},raw={},loops={};
-for(const n of['launch','chain1','chain2','winch','gold','gem','copper','stone','coin','jackpot','tick'])raw[n]=fetch(`snd/${n}.mp3`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+for(const n of['launch','chain1','chain2','winch','gold','gem','copper','stone','coin','jackpot','tick','goal'])raw[n]=fetch(`snd/${n}.mp3`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
 let decoding=false;
 function loadSounds(){if(decoding||!ac)return;decoding=true;
  for(const n in raw)raw[n].then(b=>b&&ac.decodeAudioData(b,buf=>{
@@ -183,7 +183,7 @@ function drillSound(){const kind=mode==='play'&&!save.mute?(drill.s==='down'?'do
  else if(kind==='up')for(const p of loops.list)p.s.playbackRate.value=rate}
 const sfx={defuse:()=>{tone(880,.06,'square',.06);tone(1320,.1,'triangle',.12,.07);tone(1760,.16,'triangle',.1,.15)},catch:()=>tone(330,.09,'square',.05),stone:()=>tone(120,.16,'square',.07),empty:()=>tone(200,.18,'triangle',.08,0,110),
  cash:b=>{if(play(b?'jackpot':'coin',b?.7:.6))return;[660,880,1100,1320].slice(0,b?4:2).forEach((f,i)=>tone(f,.13,'triangle',.11,i*.07))},boom:(s=1)=>{noise(.45+s*.25,.4+s*.13,900-s*200);tone(100-s*15,.35+s*.2,'sine',.25,0,28)},
- tick:()=>play('tick',.55)||tone(900,.05,'square',.04),win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,'triangle',.12,i*.12)),lose:()=>[392,330,262].forEach((f,i)=>tone(f,.28,'triangle',.11,i*.2)),buy:()=>tone(700,.12,'triangle',.1,0,1100)};
+ tick:()=>play('tick',.55)||tone(900,.05,'square',.04),goal:()=>play('goal',.65)||sfx.win(),win:()=>[523,659,784,1047].forEach((f,i)=>tone(f,.2,'triangle',.12,i*.12)),lose:()=>[392,330,262].forEach((f,i)=>tone(f,.28,'triangle',.11,i*.2)),buy:()=>tone(700,.12,'triangle',.1,0,1100)};
 
 /* ---------- 순위 게시판 (Firebase Firestore, 붕어빵 타이쿤과 같은 프로젝트) ---------- */
 const LB={pid:'mole-mine',key:'AIzaSyBPP49eqRz16Iix8azzoH3mW0OQfwdyUOk',col:'scores_mole'};
@@ -341,7 +341,7 @@ function land(){const q=drill.load;if(!drill.half){run.tries++;if(drill.ok||q&&!
    else{const v=ri(2,z>.9?60:22)*10;gain(v);pop(W/2,y,'주머니에서 +'+won(v),'#ffe27a',26);sfx.cash(v>200)}cheer=1}
   else{combo++;const b=Math.min(5,combo-1)*.1,v=Math.round(q.v*(1+b));gain(v);
    pop(W/2,y,`${KIND[q.k].name} +${won(v)}`,'#ffe27a',q.v>=200?32:25);if(b)pop(W/2,y+24,`${combo}번 연속! 보너스 ${Math.round(b*100)}%`,'#fff',17);sfx.cash(q.v>=200);cheer=q.v>=200?1.6:.7}}
- if(!goalSaid&&earned>=target){goalSaid=true;sfx.win();pop(W/2,GY+92,'목표 달성!','#a8ffbf',36,2)}
+ if(!goalSaid&&earned>=target){goalSaid=true;sfx.goal();pop(W/2,GY+92,'목표 달성!','#a8ffbf',36,2)}
  hud();if(left<=0||!items.some(z=>z.k==='stone'||!JUNK.includes(z.k)))endStage()} // 돌까지 다 캐야 일찍 끝난다
 function gain(v){earned+=v;run.wallet+=v}
 function step(dt){
