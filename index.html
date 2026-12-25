@@ -251,7 +251,7 @@ function plan(n){const p=[],add=(k,s,m)=>{for(let i=0;i<m;i++)p.push([k,s])};
  if(z===0){add('potato',0,2);add('worm',0,1)}
  if(z===1){add('mask',0,1);add('scorpion',0,last?2:1)}
  if(z===2){add('tusk',0,1);add('ice',0,last?3:2)}
- if(z===3){add('egg',0,1);add('lava',0,last?2:1);add('ruby',0,last?2:1)}
+ if(z===3){add('egg',0,1);add('lava',0,1);add('ruby',0,last?2:1)}
  if(z===4){add('star',0,last?2:1);add('alien',0,1)}
  add('fossil',0,n>=2?1:0);add('gold',1,ri(2,3));add('silver',1,z?1:2);add('stone',1,Math.min(4,1+Math.floor(n/2)));
  for(let i=0,m=n>=2?Math.min(4,1+Math.floor(n/3)):0;i<m;i++)add('tnt',n>=6&&i===0?2:n>=4&&i<2?1:ri(0,n>=3?1:0),1);add('beetle',0,n>=4?Math.min(2,Math.floor(n/4)):0);add('diamond',0,n>=3?ri(1,Math.min(3,Math.floor(n/3))):0);
@@ -278,12 +278,13 @@ function generate(n){
  items=[];const o=O(),hw=BASE.hw,y0=GY+34,y1=BASE.h-18;
  for(const[k,s]of plan(n)){const K=KIND[k],seed=ri(1,9999),mg=k==='lava'?magma(seed):null,lobes=mg&&mg.lobes,r=lobes?Math.max(...lobes.map(l=>Math.hypot(l[0],l[1])+l[2])):K.r[s];
   // 비싼 것일수록 깊은 곳에
-  const deep=k==='diamond'?.6:k==='gold'&&s===2?.45:k==='fossil'?.4:k==='beetle'?.3:{mask:.45,tusk:.35,ice:.25,egg:.5,ruby:.5,star:.5,lava:.3}[k]||(s===2?.25:0);
+  const deep=k==='diamond'?.6:k==='gold'&&s===2?.45:k==='fossil'?.4:k==='beetle'?.3:{mask:.45,tusk:.35,ice:.25,egg:.5,ruby:.5,star:.5,lava:.35}[k]||(s===2?.25:0);
   // 클수록 두더지에게서 먼 곳에 (열에 한두 개는 예외)
   const need=lobes?0:r>=21?(Math.random()<.85?.68:0):r>=16?(Math.random()<.75?.5:0):0,reach=Math.hypot(hw,y1-o.y);
   for(let i=0;i<260;i++){const x=W/2+rnd(-hw+r,hw-r),y=rnd(y0+r+(y1-y0)*deep,y1-r);
    if(Math.abs(x-o.x)>(y-o.y)*2.5)continue;
    if(i<200&&Math.hypot(x-o.x,y-o.y)<reach*need)continue;
+   if(lobes&&i<230&&Math.abs(x-o.x)<hw*.4)continue; // 마그마는 옆쪽에: 가운데에 있으면 보물을 너무 많이 가린다
    const m=i<160?9:3;if(items.some(q=>lobes?lobes.some(l=>gap(q,x+l[0],y+l[1])<l[2]+m):gap(q,x,y)<r+m))continue;
    items.push({k,s,x,y,r,v:K.v[s],w:K.w[s],seed,...(mg&&{lobes,mg}),dir:Math.random()<.5?-1:1,ph:rnd(0,6)});break}}
  spread(BASE.hw,BASE.h,W/2);
