@@ -278,10 +278,10 @@ function generate(n){
  items=[];const o=O(),hw=BASE.hw,y0=GY+34,y1=BASE.h-18;
  for(const[k,s]of plan(n)){const K=KIND[k],seed=ri(1,9999),mg=k==='lava'?magma(seed):null,lobes=mg&&mg.lobes,r=lobes?Math.max(...lobes.map(l=>Math.hypot(l[0],l[1])+l[2])):K.r[s];
   // 비싼 것일수록 깊은 곳에
-  const deep=k==='diamond'?.6:k==='gold'&&s===2?.45:k==='fossil'?.4:k==='beetle'?.3:{mask:.45,tusk:.35,ice:.25,egg:.5,ruby:.5,star:.5,lava:.35}[k]||(s===2?.25:0);
+  const deep=k==='diamond'?.6:k==='gold'&&s===2?.45:k==='fossil'?.4:k==='beetle'?.3:{mask:.45,tusk:.35,ice:.25,egg:.5,ruby:.5,star:.5,lava:0}[k]||(s===2?.25:0);
   // 클수록 두더지에게서 먼 곳에 (열에 한두 개는 예외)
   const need=lobes?0:r>=21?(Math.random()<.85?.68:0):r>=16?(Math.random()<.75?.5:0):0,reach=Math.hypot(hw,y1-o.y);
-  for(let i=0;i<260;i++){const x=W/2+rnd(-hw+r,hw-r),y=rnd(y0+r+(y1-y0)*deep,y1-r);
+  for(let i=0;i<260;i++){const x=W/2+rnd(-hw+r,hw-r),y=lobes?y0+(y1-y0)*rnd(.42,.58):rnd(y0+r+(y1-y0)*deep,y1-r); // 마그마는 늘 중간 높이
    if(Math.abs(x-o.x)>(y-o.y)*2.5)continue;
    if(i<200&&Math.hypot(x-o.x,y-o.y)<reach*need)continue;
    if(lobes&&i<230&&Math.abs(x-o.x)<hw*.4)continue; // 마그마는 옆쪽에: 가운데에 있으면 보물을 너무 많이 가린다
