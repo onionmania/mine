@@ -84,7 +84,8 @@ button:disabled{opacity:.45;cursor:default}
 .shop .own b{background:#1f8f4d;color:#fff}
 .shop .own{opacity:1}
 #panel h3{margin:14px 0 6px;font-weight:400;font-size:21px}
-.sum{font-size:19px}
+.sum{font-size:19px}#panel .best{margin:8px 0 12px;padding:7px 12px;border-radius:12px;background:#fff0c2;font-size:17px;text-align:center}
+#tool.point{animation:point .7s infinite alternate}@keyframes point{to{box-shadow:0 0 0 7px #ffd34dcc}}
 #panel .purse{display:flex;align-items:center;justify-content:center;gap:9px;margin:6px 0 12px;font-size:36px;line-height:1.1}.purse b{font-weight:400}
 #nm{display:block;width:100%;font:inherit;font-size:20px;color:inherit;border:2px solid #d8c6b5;border-radius:12px;padding:10px 12px;margin-top:4px;user-select:text;-webkit-user-select:text}
 .two,.days{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
@@ -153,6 +154,8 @@ const AREAS=[
 /* ---------- 저장 ---------- */
 let save={best:0,stage:0,dex:{},mute:false,run:null,name:'',pending:null};
 try{Object.assign(save,JSON.parse(localStorage.getItem('drill-mole')||'{}'))}catch(e){}
+// 이미 해 본 사람에게는 처음 안내를 다시 보여 주지 않는다
+if(!save.tips)save.tips=Object.keys(save.dex).length||save.run||save.pending?{fire:1,tnt:1}:{};
 const store=()=>{try{localStorage.setItem('drill-mole',JSON.stringify(save))}catch(e){}};
 
 /* ---------- 소리 ---------- */
@@ -234,9 +237,27 @@ let tool=false; // 해체 드릴로 갈아 끼웠는지. 드릴이 나가 있을
 let drill={s:'swing',t:0,a:0,l:REST,load:null,spin:0,fast:false},crank=0,cheer=0,sad=0,clock=0,lastTick=99,bg=null,dig=null,dg=null,lay=[],dug=0;
 const O=()=>({x:W/2,y:PY+4}),half=()=>FIELD.hw,zone=n=>OPEN[Math.floor((n-1)/2)%OPEN.length],areaOf=n=>AREAS[zone(n)];
 
-function keep(){if(!run.test)save.run={...run};store()}
-function newRun(){return{stage:1,wallet:0,earnedAll:0,motor:0,laser:false,polish:0,defuse:0,tries:0,hits:0}}
+// now: 하던 날의 남은 시간, 광산, 드릴까지 그대로 적어 둔다. 나갔다 와도 그 자리에서 이어져 다시 도전하는 꼼수가 되지 않는다
+let holes=[],saved=0;
+const bare=q=>{if(!q)return null;const{img,mg,lobes,...z}=q;return z},whole=z=>{if(!z)return null;if(!KIND[z.k])throw 0;if(z.k!=='lava')return{...z};const mg=magma(z.seed);return{...z,mg,lobes:mg.lobes}};
+const snap=()=>({W,hw:FIELD.hw,h:FIELD.h,left,earned,target,total,combo,tool,goalSaid,guide,holes,drill:{...drill,load:bare(drill.load)},items:items.map(bare)});
+function keep(now){if(!run.test)save.run={...run,...(now===true&&{now:snap()})};store()}
+function resume(n){
+ const list=n.items.map(whole),load=whole(n.drill.load);if(!(n.left<=999&&n.target>0))throw 0;
+ items=list;drill={...n.drill,load};({left,earned,target,total,combo,tool,goalSaid}=n);lastTick=Math.ceil(left);parts=[];pops=[];shake=0;holes=[];
+ const same=Math.abs(n.W-W)<1&&Math.abs(n.hw-FIELD.hw)<1&&Math.abs(n.h-FIELD.h)<1;if(!same)spread(n.hw,n.h,n.W/2);
+ mode='play';paintBg();if(same)redig(n.holes||[]);guide=GUIDE[n.guide]?n.guide:'';$('tool').classList.toggle('point',guide==='tool');pauseGame(`${run.stage}일차 이어하기`)}
+// 파 놓은 굴을 다시 그린다. [각도, 길이] 또는 [x, y, 반지름, 거친 정도]
+function redig(list){const d=drill,g=dug;for(const h of list){if(h.length===2){drill={...d,a:h[0],l:h[1]};dug=0;bore(h[1])}else carve([[h[0],h[1],h[2]]],h[3])}drill=d;dug=g;holes=list.slice()}
+const hole=(x,y,r,rough)=>{holes.push([x,y,r,rough]);carve([[x,y,r]],rough)};
+// old: 이번 도전을 시작할 때의 내 최고 기록. 끝났을 때 견주어 보여 준다
+function newRun(){return{old:save.top||null,stage:1,wallet:0,earnedAll:0,motor:0,laser:false,polish:0,defuse:0,tries:0,hits:0}}
 const rate=r=>r.tries?Math.round(r.hits/r.tries*100)+'%':'–'; // 첫날부터 지금까지의 성공률
+const over=(a,b)=>!b||a.day>b.day||a.day===b.day&&a.money>b.money;
+function setTop(day,money){if(!run.test&&money>0&&over({day,money},save.top))save.top={day,money}}
+function topText(r){const o=r.old;if(!o)return'내 최고 기록으로 저장했어요';
+ if(over(r,o))return`새 최고 기록이에요! 전에는 ${o.day}일, ${won(o.money)}이었어요`;
+ return r.day<o.day?`내 최고 기록 ${o.day}일 통과까지 ${o.day-r.day}일 남았어요`:r.money===o.money?'내 최고 기록과 똑같아요!':`내 최고 기록까지 ${won(o.money-r.money)} 모자랐어요`}
 // 돌 광택제: 단계마다 5배씩, 3단계(15배)까지. 15배면 큰 돌이 큰 은과 비슷해진다
 const POLISH=3,stoneX=(n=+run.polish)=>n?n*5:1;
 
@@ -297,33 +318,45 @@ function generate(n){
 function startStage(){
  const d=level(run.stage);generate(run.stage);
  target=Math.round(total*d.goal/10)*10;
- left=d.time;earned=0;combo=0;tool=false;goalSaid=false;lastTick=99;parts=[];pops=[];shake=0;
+ left=d.time;earned=0;combo=0;tool=false;goalSaid=false;lastTick=99;parts=[];pops=[];shake=0;holes=[];saved=0;
  items.forEach(q=>{if(q.k==='stone')q.v*=stoneX()});
  drill={s:'swing',t:0,a:0,l:REST,load:null,spin:0,fast:false};
- keep();paintBg();mode='play';hideSheet();hud();
+ paintBg();mode='play';pickGuide();keep(true);hideSheet();hud();
  pop(W/2,GY+60,`목표 ${won(target)}`,'#fff',30,2);
 }
 function endStage(){
-  if(earned>=target||run.test){const bonus=Math.max(0,Math.ceil(left))*2;run.wallet+=bonus;run.earnedAll+=earned+bonus;
+  if(earned>=target||run.test){const bonus=Math.max(0,Math.ceil(left))*2;run.wallet+=bonus;run.earnedAll+=earned+bonus;setTop(run.stage,run.earnedAll);
   const done=run.stage;run.stage++;keep();sfx.win();mode='shop';shopSheet(done,bonus);settle();
  }else{sfx.lose();mode='over';
   // 목표를 못 채우면 도전이 끝나고, 그때까지의 성적을 순위표에 올릴 수 있다
-  const day=run.stage-1,money=run.earnedAll+earned,short=target-earned;save.run=null;save.pending=money>0?{day,money,short,hits:run.hits,tries:run.tries}:null;store();
+  const day=run.stage-1,money=run.earnedAll+earned,short=target-earned;setTop(day,money);save.run=null;save.pending=money>0?{day,money,short,hits:run.hits,tries:run.tries,old:run.old||null}:null;store();
   save.pending?recordSheet():overSheet(short);settle()}
 }
 
 /* ---------- 진행 ---------- */
 const tip=()=>{const o=O();return{x:o.x+Math.sin(drill.a)*drill.l,y:o.y+Math.cos(drill.a)*drill.l}};
-function fire(){if(mode!=='play'||drill.s!=='swing'||left<=0)return;drill.s='down';drill.fast=drill.half=drill.ok=false;drill.tool=tool;dug=0;play('launch',.7,rnd(.96,1.04))||tone(180,.1,'square',.06)}
+function fire(){if(mode!=='play'||drill.s!=='swing'||left<=0)return;endGuide();drill.s='down';drill.fast=drill.half=drill.ok=drill.dug=false;drill.tool=tool;dug=0;play('launch',.7,rnd(.96,1.04))||tone(180,.1,'square',.06)}
+// 처음 한 번씩만 보여 주는 안내. 안내가 떠 있는 동안에는 시간이 가지 않고, 첫 발사(또는 드릴 바꾸기)에 사라진다
+const GUIDE={fire:['드릴이 보물을 향할 때','화면을 누르세요!'],tnt:['폭탄을 맞히면 펑! 터져요','빨간 폭탄은 피하세요'],tool:['폭탄이나 전갈을 없애려면','반짝이는 단추로 드릴을 바꾸세요']};
+let guide='';
+function pickGuide(){const t=save.tips;guide=!t.fire?'fire':!t.tnt&&items.some(q=>q.k==='tnt')?'tnt':!t.tool&&run.defuse?'tool':'';$('tool').classList.toggle('point',guide==='tool')}
+function endGuide(){if(!guide)return;save.tips[guide]=1;if(guide==='fire')pop(W/2,GY+100,`60초 안에 ${won(target)}을 모으세요!`,'#fff',22,3.5);guide='';$('tool').classList.remove('point');store()}
+function drawGuide(){if(!guide||mode!=='play')return;const v=calm?.5:.5+.5*Math.sin(clock*5),y=GY+112;
+ if(guide==='tnt')for(const q of items)if(q.k==='tnt'){c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.arc(q.x,q.y,q.r+9+v*5,0,TAU);c.stroke()}
+ if(guide==='fire'){const x=W/2,h=GY+250;for(const t of[v,1-v]){c.globalAlpha=.75*(1-t);c.strokeStyle='#fff';c.lineWidth=3;c.beginPath();c.arc(x,h,12+t*30,0,TAU);c.stroke()}c.globalAlpha=1;
+  // 누르는 손가락
+  c.save();c.translate(x,h+v*7);c.fillStyle='#fff';c.strokeStyle='#2a1509';c.lineWidth=3;c.beginPath();c.moveTo(-7,6);c.arc(0,6,7,Math.PI,0);c.lineTo(7,26);c.lineTo(22,30);c.quadraticCurveTo(28,32,27,40);c.lineTo(23,60);c.lineTo(-7,60);c.lineTo(-20,42);c.quadraticCurveTo(-20,32,-7,38);c.closePath();c.fill();c.stroke();c.restore()}
+ c.font='21px GGTitle,sans-serif';const L=GUIDE[guide],w=Math.max(...L.map(t=>c.measureText(t).width))+34;c.fillStyle='#2a1206e6';c.beginPath();c.roundRect(W/2-w/2,y-33,w,66,16);c.fill();
+ c.fillStyle='#ffe9c4';c.fillText(L[0],W/2,y-13);c.fillStyle='#ffd34d';c.fillText(L[1],W/2,y+14)}
 function burst(x,y,n,cols,sp=190){for(let i=0;i<n;i++){const a=rnd(0,TAU),v=rnd(30,sp);parts.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-60,l:rnd(.35,.8),r:rnd(2,5),c:cols[i%cols.length]})}}
-function swap(){if(mode!=='play'||!run.defuse)return;tool=!tool;tone(tool?520:390,.07,'square',.06);tone(tool?780:300,.09,'square',.05,.07);toolBtn()}
+function swap(){if(mode!=='play'||!run.defuse)return;if(guide==='tool')endGuide();tool=!tool;tone(tool?520:390,.07,'square',.06);tone(tool?780:300,.09,'square',.05,.07);toolBtn()}
 // 바꾸기 단추: 해체 드릴을 산 뒤에만 보인다
 function toolBtn(){const b=$('tool');b.hidden=!(run&&run.defuse&&(mode==='play'||mode==='pause'));if(b.hidden)return;b.setAttribute('aria-pressed',tool);const i=b.firstElementChild,f=`img/head-def${run.defuse}.webp`;if(i.getAttribute('src')!==f)i.src=f;b.children[1].textContent=run.defuse+'단계';b.setAttribute('aria-label',`안전 드릴 ${run.defuse}단계로 바꾸기`);b.lastElementChild.textContent=tool?'사용 중':'안전'}
 function pop(x,y,t,col,size=22,life=1.2){pops.push({x:clamp(x,90,W-90),y,t,c:col,z:size,l:life,m:life})}
 function explode(q){
  const list=[q];let big=0;while(list.length){const b=list.pop();if(b.gone)continue;b.gone=true;const R=BLAST[b.s];big=Math.max(big,b.s);
   burst(b.x,b.y,22+b.s*16,['#ffd24a','#ff7a2f','#fff','#7a4a2a'],R*3.3);
-  carve([[b.x,b.y,R*.78]],.2);
+  hole(b.x,b.y,R*.78,.2);
   for(const z of items)if(!z.gone&&z!==b&&z.k!=='lava'&&Math.hypot(z.x-b.x,z.y-b.y)<R+z.r*.4){if(z.k==='tnt')list.push(z);else z.gone=true}}
  items=items.filter(z=>!z.gone);sfx.boom(big);shake=8+big*6;combo=0;sad=1.4;pop(q.x,q.y,['펑!','쾅!','콰과광!'][big],'#ffd24a',30+big*8)}
 // 전갈·용암·다이너마이트·빈손은 실패. 돌은 광택제가 있으면 성공, 없으면 실패. 얼음을 처음 깨는 한 번은 성공률에 넣지 않는다
@@ -355,7 +388,7 @@ function step(dt){
   const b=items.find(z=>z!==q&&gap(z,q.x,q.y)<q.r+2);if(b)q.dir=b.x>q.x?-1:1}
  const sw=level(run?run.stage:1).swing;
  if(mode!=='play'){if(mode!=='pause'&&drill.s==='swing'){drill.t+=dt*1.2;drill.a=Math.sin(drill.t)*MAXA}return}
- left-=dt;const s=Math.ceil(left);if(s<=10&&s>0&&s<lastTick){lastTick=s;sfx.tick()}
+ if(!guide)left-=dt;if((saved+=dt)>1){saved=0;keep(true)}const s=Math.ceil(left);if(s<=10&&s>0&&s<lastTick){lastTick=s;sfx.tick()}
  if(drill.s==='swing'){if(left<=0){hud();return endStage()}drill.t+=dt*sw;drill.a=Math.sin(drill.t)*MAXA}
  else if(drill.s==='down'){
   drill.spin+=dt*26;const a=tip();drill.l+=DOWN*dt;const t=tip();
@@ -369,9 +402,10 @@ function step(dt){
    else if(q.k==='lava'){drill.hot=true;combo=0;sad=1.6;burst(t.x,t.y,20,['#ff8a1f','#ffd24a','#d63a26'],200);sfx.empty();pop(t.x,t.y,'앗 뜨거!','#ffb36b',28)}
    else if(q.k==='ice'&&!q.hit){q.hit=1;q.img=null;drill.fast=drill.half=true;burst(t.x,t.y,16,['#dff6ff','#9fdcf5','#fff'],190);tone(1500,.12,'triangle',.1,0,600);pop(q.x,q.y,'쩍! 한 번 더!','#dff6ff',24)}
    else{if(q.k==='ice'){burst(q.x,q.y,34,['#dff6ff','#9fdcf5','#fff'],240);items=items.filter(z=>z!==q);const g=Math.random()<.55,K=KIND[g?'gold':'diamond'],m=g?2:0;q={k:g?'gold':'diamond',s:m,x:q.x,y:q.y,r:K.r[m],v:K.v[m],w:K.w[m],seed:q.seed,dir:1,ph:0};pop(q.x,q.y,'얼음 속에서 '+K.name+'!','#dff6ff',24)}
-    drill.load=q;items=items.filter(z=>z!==q);bore(Math.hypot(q.x-O().x,q.y-O().y));carve([[q.x,q.y,q.r*1.02]],.1);burst(t.x,t.y,9,[areaOf(run.stage).soil[0],areaOf(run.stage).soil[1]],120);grab(q)}hud()}
+    drill.load=q;items=items.filter(z=>z!==q);bore(Math.hypot(q.x-O().x,q.y-O().y));hole(q.x,q.y,q.r*1.02,.1);burst(t.x,t.y,9,[areaOf(run.stage).soil[0],areaOf(run.stage).soil[1]],120);grab(q)}hud()}
   else if(Math.abs(t.x-W/2)>FIELD.hw+8||t.y>FIELD.h-6){drill.s='up';drill.fast=true;combo=0;sfx.empty()}
  }else{
+  if(!drill.dug){drill.dug=true;holes.push([drill.a,drill.l])}
   const w=drill.load?drill.load.w:0,v=drill.load?UP*(1+run.motor*.2)/(1+w*.55):UP*(drill.hot?.45:1.7);
   drill.l-=v*dt;crank+=dt*clamp(v/35,2,14);if(drill.l<=REST)land()}
  tickHud()}
@@ -536,7 +570,7 @@ function mood(){const o=O(),x=o.x+(708-RX)*RF,y=o.y+(70-RY)*RF;
 function chain(len){const T=IMG.chain,w=10.25,h=17.5;if(!T){c.strokeStyle='#8b8f93';c.lineWidth=4;c.beginPath();c.moveTo(0,0);c.lineTo(0,len);c.stroke();return}
  for(let y=len;y>0;y-=h){const top=y-h,cut=Math.max(0,-top),k=T.height/h;c.drawImage(T,0,cut*k,T.width,(h-cut)*k,-w/2,top+cut,w,h-cut+.3)}}
 function drawDrill(){const o=O(),a=drill.a,q=drill.load;
- if(mode==='play'&&run.laser&&drill.s==='swing'){c.save();c.strokeStyle='#ff4a3acc';c.lineWidth=2;c.setLineDash([7,8]);c.beginPath();c.moveTo(o.x+Math.sin(a)*(REST+8),o.y+Math.cos(a)*(REST+8));c.lineTo(o.x+Math.sin(a)*900,o.y+Math.cos(a)*900);c.stroke();c.restore()}
+ if(mode==='play'&&(run.laser||guide==='fire')&&drill.s==='swing'){c.save();c.strokeStyle='#ff4a3acc';c.lineWidth=2;c.setLineDash([7,8]);c.beginPath();c.moveTo(o.x+Math.sin(a)*(REST+8),o.y+Math.cos(a)*(REST+8));c.lineTo(o.x+Math.sin(a)*900,o.y+Math.cos(a)*900);c.stroke();c.restore()}
  c.save();c.translate(o.x,o.y);c.rotate(-a);const L=drill.l;
  // 갈아 끼운 모습: 빈 드릴이 올라오는 중이면 바로, 물건을 들고 있으면 내려놓는 순간 바뀐다 (값은 맞힐 때 끼운 드릴로 계산)
  const dt=run&&run.defuse&&(drill.s==='swing'||drill.s==='up'&&!drill.load?tool:drill.tool)?run.defuse:0,D0=dt&&IMG['head-def'+dt]||IMG['head-drill'],C0=IMG['head-claw'],H=64,top=L+4-H;
@@ -562,7 +596,7 @@ function draw(){
  rig();drawDrill();pulley();mood();
  for(const p of parts){c.globalAlpha=clamp(p.l*2.5,0,1);ell(p.x,p.y,p.r,p.r,p.c)}c.globalAlpha=1;
  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';
- for(const p of pops){c.globalAlpha=clamp(p.l*2.5,0,1);c.font=`${p.z}px GGTitle,sans-serif`;const w=c.measureText(p.t).width/2+8,x=clamp(p.x,w,W-w);c.strokeStyle='#2a1509';c.lineWidth=6;c.strokeText(p.t,x,p.y);c.fillStyle=p.c;c.fillText(p.t,x,p.y)}c.globalAlpha=1}
+ for(const p of pops){c.globalAlpha=clamp(p.l*2.5,0,1);c.font=`${p.z}px GGTitle,sans-serif`;const w=c.measureText(p.t).width/2+8,x=clamp(p.x,w,W-w);c.strokeStyle='#2a1509';c.lineWidth=6;c.strokeText(p.t,x,p.y);c.fillStyle=p.c;c.fillText(p.t,x,p.y)}c.globalAlpha=1;drawGuide()}
 
 /* ---------- 화면 글자 ---------- */
 const ON='<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zM15 8a5 5 0 0 1 0 8zM15 3a9.5 9.5 0 0 1 0 18v-2.5a7 7 0 0 0 0-13z"/></svg>',OFF='<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zM15 9.5 16.5 8l2.5 2.5L21.500 8 23 9.500 20.500 12 23 14.500 21.500 16 19 13.500 16.500 16 15 14.500 17.500 12z"/></svg>';
@@ -591,15 +625,16 @@ async function install(){if(window!==top){sheet(`<h2>앱으로 설치</h2><p>지
  sheet(`<h2>앱으로 설치</h2><p>${ios?'Safari의 <b>공유</b> 버튼을 누른 뒤 <b>홈 화면에 추가</b>를 고르세요.':'브라우저의 <b>메뉴(⋮ 또는 ≡)</b>를 누른 뒤 <b>앱 설치</b> 또는 <b>홈 화면에 추가</b>를 고르세요. 카카오톡 안에서 열었다면 먼저 Chrome이나 삼성 인터넷으로 열어 주세요.'}</p><button class="big" id="home">처음 화면으로</button>`);on('home',titleSheet)}
 if('serviceWorker' in navigator&&window===top)navigator.serviceWorker.register('sw.js').catch(()=>{});
 function titleSheet(){mode='title';relayout();drill={s:'swing',t:drill.t,a:drill.a,l:REST,load:null,spin:0,fast:false};if(save.pending)return recordSheet();const r=save.run;
- const more=r&&r.stage>1;
+ const more=r&&(r.stage>1||r.now),top=save.top;
  sheet(`<h1><img src="img/title.webp" width="960" height="522" alt="두더지 광산"></h1>
  ${more?`<button class="big" id="cont">${r.stage}일차 이어하기</button><button class="alt" id="go">새로 시작</button>`:'<button class="big" id="go">게임 시작</button>'}
- <div class="mini"><button id="rank">순위</button><button id="dex">내 보물</button><button id="prac">연습</button>${canInstall()?'<button id="app">앱 설치</button>':''}</div><p id="vis" class="vis">${visText()}</p>`,'menu');
+ <div class="mini"><button id="rank">순위</button><button id="dex">내 보물</button><button id="prac">연습</button>${canInstall()?'<button id="app">앱 설치</button>':''}</div>${top?`<p class="vis" id="top">내 최고 기록 <b>${top.day}일</b> · <b>${won(top.money)}</b></p>`:''}<p id="vis" class="vis">${visText()}</p>`,'menu');
+ if($('top')&&$('panel').scrollHeight>$('panel').clientHeight)$('top').remove(); // 아주 작은 화면에서는 기록 줄을 뺀다
  clearBehind();
  if(canInstall())on('app',install);
- on('rank',()=>rankSheet());on('dex',dexSheet);on('prac',practiceSheet);on('go',()=>{run=newRun();enter()});on('cont',()=>{run={...newRun(),...r};enter()})}
+ on('rank',()=>rankSheet());on('dex',dexSheet);on('prac',practiceSheet);on('go',()=>{run=newRun();enter()});on('cont',()=>{const{now,...z}=r;run={...newRun(),...z};if(now)try{return resume(now)}catch(e){}enter()})}
 // 메뉴 뒤에 반쯤 가려지는 보물은 치운다
-function clearBehind(){const g=$('game').getBoundingClientRect(),R=[...document.querySelectorAll('#panel h1,#panel button,#vis')].map(e=>e.getBoundingClientRect());
+function clearBehind(){const g=$('game').getBoundingClientRect(),R=[...document.querySelectorAll('#panel h1,#panel button,#panel .vis')].map(e=>e.getBoundingClientRect());
  items=items.filter(q=>{const x=g.left+q.x*S,y=g.top+q.y*S,m=(q.r+7)*S;return y+m<g.bottom&&!R.some(b=>x>b.left-m&&x<b.right+m&&y>b.top-m&&y<b.bottom+m)})}
 // 지금까지 모은 보물
 function dexSheet(){sheet(`<h2>내 보물</h2><ul class="dex">${DEX.filter(k=>!shut.includes(k)).map(k=>`<li class="${save.dex[k]?'':'no'}"><canvas width="88" height="88" data-k="${k}"></canvas>${save.dex[k]?KIND[k].name+'<br>'+save.dex[k]+'개':'?'}</li>`).join('')}</ul><button class="big" id="home">처음 화면으로</button>`);paintDex();on('home',titleSheet)}
@@ -616,7 +651,7 @@ function shopSheet(done,bonus){
 const esc=t=>String(t).replace(/[&<>"']/g,m=>`&#${m.charCodeAt(0)};`);
 const whenText=t=>{if(!t)return'';const d=new Date(t),z=n=>String(n).padStart(2,'0');return`${d.getMonth()+1}/${d.getDate()}<br>${z(d.getHours())}:${z(d.getMinutes())}`};
 function recordSheet(){const r=save.pending;
- sheet(`<h2>${r.day+1}일차에서 멈췄어요</h2><p class="sum">${r.day}일 통과, 모두 ${won(r.money)}${r.tries?`, 성공률 ${rate(r)} (${r.hits}/${r.tries})`:''}. 마지막 날 목표까지 ${won(r.short)} 모자랐어요.</p><label for="nm">닉네임 (모두에게 보여요)</label><input id="nm" maxlength="5" autocomplete="off" placeholder="5글자까지" value="${esc(save.name.slice(0,5))}"><p id="msg" role="status"></p><button class="big" id="reg">순위에 올리기</button><button class="alt" id="home">올리지 않고 처음 화면으로</button>`);
+ sheet(`<h2>${r.day+1}일차에서 멈췄어요</h2><p class="sum">${r.day}일 통과, 모두 ${won(r.money)}${r.tries?`, 성공률 ${rate(r)} (${r.hits}/${r.tries})`:''}. 마지막 날 목표까지 ${won(r.short)} 모자랐어요.</p><p class="best">${topText(r)}</p><label for="nm">닉네임 (모두에게 보여요)</label><input id="nm" maxlength="5" autocomplete="off" placeholder="5글자까지" value="${esc(save.name.slice(0,5))}"><p id="msg" role="status"></p><button class="big" id="reg">순위에 올리기</button><button class="alt" id="home">올리지 않고 처음 화면으로</button>`);
  let busy=false;
  const add=async()=>{const name=cleanName($('nm').value);if(busy)return;
   if(!name||lbBad(name)){$('msg').textContent=name?'다른 닉네임을 써 주세요':'닉네임을 적어 주세요';return}
@@ -655,7 +690,7 @@ function overSheet(short){sheet(`<h2>아쉬워요, ${won(short)} 모자랐어요
 function enter(){if(run.stage%2!==1)return startStage();const z=zone(run.stage),fresh=mode!=='shop';mode='intro';if(fresh)items=[];
  sheet(`<h2>${AREAS[z].name}</h2><p>이곳에서만 나오는 것들이에요.</p><ul class="new">${LOCAL[z].map(k=>`<li><canvas width="104" height="104" data-k="${k}"></canvas><span>${KIND[k].name}</span><small>${KIND[k].d}</small></li>`).join('')}</ul><button class="big" id="go">${run.stage}일차 시작</button>`);
  paintBg();paintDex();on('go',startStage)}
-function pauseGame(){if(mode!=='play')return;mode='pause';sheet('<h2>잠시 멈춤</h2><button class="big" id="go">계속하기</button><button class="alt snd" id="snd"></button><button class="alt" id="home">처음 화면으로</button>');on('go',()=>{mode='play';hideSheet();hud()});on('home',titleSheet);
+function pauseGame(title){if(mode!=='play')return;mode='pause';keep(true);sheet(`<h2>${typeof title==='string'?title:'잠시 멈춤'}</h2><button class="big" id="go">계속하기</button><button class="alt snd" id="snd"></button><button class="alt" id="home">처음 화면으로</button>`);on('go',()=>{mode='play';hideSheet();hud()});on('home',titleSheet);
  const label=()=>$('snd').innerHTML=(save.mute?OFF:ON)+(save.mute?'소리 꺼짐':'소리 켜짐');label();on('snd',()=>{save.mute=!save.mute;store();label()})}
 
 /* ---------- 입력 ---------- */
