@@ -223,16 +223,21 @@ async function visit(){const day=new Date(Date.now()+9*36e5).toISOString().slice
 // 이번 주는 월요일 0시(한국 시간)부터
 const weekStart=(t=Date.now())=>Math.floor((t+324e5-3456e5)/6048e5)*6048e5+3456e5-324e5;
 const RKEY={week:'mole-week1',all:'mole-rank4'};
-// 받아 온 순위는 같은 기기에서 5분 동안 다시 보여 준다 (전체는 최대 50회, 이번 주는 이번 주 기록 수만큼 읽는다)
-async function lbTop(tab){let old=null;try{old=JSON.parse(localStorage.getItem(RKEY[tab])||'null')}catch(e){}
- if(old&&Array.isArray(old.a)&&Date.now()-old.at<3e5&&(tab==='all'||old.from===weekStart()))return old.a;
- const from=weekStart(),a=await lbFetch(tab,from);try{localStorage.setItem(RKEY[tab],JSON.stringify({at:Date.now(),from,a}))}catch(e){}return a}
+// 받아 온 순위는 같은 기기에서 10분 동안 다시 보여 준다. 한 번 받을 때 최대 50회 읽는다 (무료 한도: 하루 5만 회)
+const LBKEEP=6e5;
+const lbOld=tab=>{try{const o=JSON.parse(localStorage.getItem(RKEY[tab])||'null');return o&&Array.isArray(o.a)&&(tab==='all'||o.from===weekStart())?o:null}catch(e){return null}};
+async function lbTop(tab){const old=lbOld(tab);if(old&&Date.now()-old.at<LBKEEP)return old.a;
+ const from=weekStart();
+ try{const a=await lbFetch(tab,from);try{localStorage.setItem(RKEY[tab],JSON.stringify({at:Date.now(),from,a}))}catch(e){}return a}
+ catch(e){if(old&&old.a.length)return old.a;throw e}} // 못 받아 오면 지난번에 본 순위라도 보여 준다
+// 내 기록을 올린 뒤에는 다시 받지 않고, 저장해 둔 순위에 끼워 넣는다
+function lbAdd(q){for(const tab in RKEY){const o=lbOld(tab);if(!o)continue;o.a=[...o.a,q].sort((x,y)=>y.score-x.score||x.at-y.at).slice(0,50);try{localStorage.setItem(RKEY[tab],JSON.stringify(o))}catch(e){}}}
 const lbForget=()=>{try{for(const k in RKEY)localStorage.removeItem(RKEY[k])}catch(e){}};
 async function lbFetch(tab,from){
  const by=f=>[{field:{fieldPath:f},direction:'DESCENDING'}],q={from:[{collectionId:LB.col}]};
- // 이번 주: 날짜로만 골라 받아서 여기서 점수순으로 세운다 (서버에 색인을 따로 만들지 않아도 된다)
- if(tab==='week')Object.assign(q,{where:{fieldFilter:{field:{fieldPath:'at'},op:'GREATER_THAN_OR_EQUAL',value:{integerValue:String(from)}}},orderBy:by('at'),limit:1000});
- else Object.assign(q,{orderBy:by('score'),limit:50});
+ Object.assign(q,{orderBy:by('score'),limit:50});
+ // 이번 주: 서버에 색인(score 내림차순 + at 내림차순)이 있어야 한다. 없으면 400이 오고, 전부 읽어 오는 방식은 쓰지 않는다
+ if(tab==='week')Object.assign(q,{where:{fieldFilter:{field:{fieldPath:'at'},op:'GREATER_THAN_OR_EQUAL',value:{integerValue:String(from)}}},orderBy:[...by('score'),...by('at')]});
  const res=await lbSend(lbUrl(':runQuery'),{structuredQuery:q});
  if(!res.ok)throw new Error(res.status);
  return(await res.json()).filter(x=>x.document).map(x=>{const f=x.document.fields||{},n=k=>+(f[k]&&f[k].integerValue||0);return{id:x.document.name,name:f.name&&f.name.stringValue||'?',day:n('day'),money:n('money'),at:n('at'),hits:n('hits'),tries:n('tries'),score:n('score')}}).sort((x,y)=>y.score-x.score||x.at-y.at).slice(0,50)}
@@ -674,7 +679,8 @@ function recordSheet(){const r=save.pending;
  const add=async()=>{const name=cleanName($('nm').value);if(busy)return;
   if(!name||lbBad(name)){$('msg').textContent=name?'다른 닉네임을 써 주세요':'닉네임을 적어 주세요';return}
   busy=true;$('reg').disabled=true;$('msg').textContent='올리는 중…';
-  try{const id=await lbPost(name,r);save.name=name;save.pending=null;store();lbForget();sfx.buy();rankSheet(id)}
+  try{const id=await lbPost(name,r);save.name=name;save.pending=null;store();
+   lbAdd({id,name,day:r.day,money:r.money,at:Date.now(),hits:r.hits||0,tries:r.tries||0,score:r.day*1e7+Math.min(r.money,9999999)});sfx.buy();rankSheet(id)}
   catch(e){busy=false;if($('reg')){$('reg').disabled=false;$('msg').textContent='지금은 올릴 수 없어요. 잠시 뒤 다시 눌러 주세요.'}}};
  on('reg',add);$('nm').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)add()};
  on('home',()=>{save.pending=null;store();titleSheet()})}
@@ -692,8 +698,8 @@ function admSheet(q){let key='';try{key=localStorage.getItem('mole-key')||''}cat
    try{localStorage.setItem('mole-key',k);lbForget()}catch(x){}
    rankSheet()}
   catch(x){b.disabled=false;if(x===403){try{localStorage.removeItem('mole-key')}catch(y){}if(key){admSheet(q);$('ae').textContent='저장된 비밀번호가 맞지 않아요. 다시 적어 주세요';return}}e.textContent=x===403?'비밀번호가 맞지 않거나 규칙이 아직 바뀌지 않았어요':'지우지 못했어요. 잠시 뒤 다시 해 주세요'}})}
-let rankTab='week';
-function rankSheet(mine){if(mine)rankTab='week';
+let rankTab='week',weekOff=false;
+function rankSheet(mine){if(mine)rankTab='week';if(weekOff)rankTab='all';
  const md=t=>{const d=new Date(t+324e5);return`${d.getUTCMonth()+1}/${d.getUTCDate()}`},ws=weekStart();
  sheet(`<h2>순위</h2>${MOVED()}<div class="tabs"><button id="tw">이번 주</button><button id="ta">전체</button></div><p class="span" id="span"></p><div class="rank" id="rk"></div><button class="big" id="go">새로 시작</button><button class="alt" id="home">처음 화면으로</button>`);
  on('go',()=>{run=newRun();enter()});on('home',titleSheet);
@@ -702,11 +708,14 @@ function rankSheet(mine){if(mine)rankTab='week';
   $('tw').setAttribute('aria-pressed',tab==='week');$('ta').setAttribute('aria-pressed',tab==='all');
   $('span').textContent=tab==='week'?`${md(ws)}(월) ~ ${md(ws+5184e5)}(일) · 월요일마다 새로 시작해요`:'지금까지의 모든 기록';
   box.innerHTML='<p>불러오는 중…</p>';let a;
-  try{a=await lbTop(tab)}catch(e){if(box.isConnected&&rankTab===tab)box.innerHTML='<p>순위를 불러올 수 없어요</p>';return}
+  try{a=await lbTop(tab)}catch(e){if(!box.isConnected||rankTab!==tab)return;
+   if(tab==='week'&&e.message==='400'){weekOff=true;$('tw').hidden=true;show('all');return} // 색인이 아직 없다
+   box.innerHTML=`<p>${e.message==='429'?'오늘 순위를 볼 수 있는 횟수를 다 썼어요.<br>오후 5시가 지나면 다시 보여요':'순위를 불러올 수 없어요'}</p>`;return}
   if(!box.isConnected||rankTab!==tab)return; // 그사이 다른 화면이나 다른 탭으로 넘어갔다
   box.innerHTML=a.length?`<table><thead><tr><th>순위</th><th>닉네임</th><th>일시</th><th class="r">금액</th><th>일차</th><th>성공률</th></tr></thead><tbody>${a.map((q,i)=>`<tr class="${q.id===mine?'me':''}"><td class="${i<3?'m':''}">${['🥇','🥈','🥉'][i]||i+1}</td><td class="n">${esc(lbBad(q.name)?'익명':q.name)}</td><td class="w">${whenText(q.at)}</td><td class="r">${q.money.toLocaleString('ko-KR')}</td><td>${q.day}일</td><td class="p">${rate(q)}</td></tr>`).join('')}</tbody></table>`:`<p>${tab==='week'?'이번 주 기록이 아직 없어요. 첫 번째가 되어 보세요!':'아직 기록이 없어요. 첫 번째가 되어 보세요!'}</p>`;
   box.querySelectorAll('td.w').forEach((e,i)=>e.onpointerup=()=>admTap(a[i]));
   const me=box.querySelector('.me');if(me)me.scrollIntoView({block:'center'})};
+ $('tw').hidden=weekOff;
  on('tw',()=>show('week'));on('ta',()=>show('all'));show(rankTab)}
 function practiceSheet(){
  sheet(`<h2>연습 모드</h2><p>목표를 못 채워도 계속할 수 있어요. 순위에는 올라가지 않아요. 해 보고 싶은 날을 고르세요.</p><div class="days">${[1,3,5,7,9].map(n=>`<button id="p${n}">${n}일차<small>${areaOf(n).name}</small></button>`).join('')}</div><button class="alt" id="home">처음 화면으로</button>`);
